@@ -9,11 +9,14 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isCameraActive, setIsCameraActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [streamAttempts, setStreamAttempts] = useState(0);
+  const hasAutoStartedRef = useRef(false);
 
   const startCamera = useCallback(async () => {
     try {
+      setIsCameraActive(true);
       console.log('Requesting camera access...');
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
@@ -39,6 +42,7 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
         };
       }
     } catch (err: any) {
+      setIsCameraActive(false);
       console.error('Error accessing camera:', err);
       setError(`Failed to access camera: ${err.message || 'Unknown error'}. Please allow camera access and try again.`);
       // Increment attempt counter to potentially try again
@@ -53,22 +57,25 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
         tracks.forEach(track => track.stop());
         videoRef.current.srcObject = null;
         setIsStreaming(false);
+        setIsCameraActive(false);
       } catch (err) {
         console.error('Error stopping camera:', err);
       }
+    } else {
+      setIsCameraActive(false);
     }
   }, []);
 
   // Auto-start camera when component mounts if autoStart is true
   useEffect(() => {
-    if (autoStart && !isStreaming && streamAttempts === 0) {
+    if (autoStart && !hasAutoStartedRef.current) {
+      hasAutoStartedRef.current = true;
       startCamera();
     }
-    
     return () => {
       stopCamera();
     };
-  }, [autoStart, isStreaming, startCamera, stopCamera, streamAttempts]);
+  }, [autoStart, startCamera, stopCamera]);
 
   const takePhoto = useCallback(() => {
     if (!canvasRef.current || !videoRef.current) {
@@ -119,8 +126,7 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
   return (
     <div className="flex flex-col gap-4">
       {error && <div className="bg-red-100 text-red-700 p-3 rounded-md">{error}</div>}
-      
-      {!isStreaming ? (
+      {!isCameraActive ? (
         <button
           onClick={startCamera}
           className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition-colors"
@@ -129,20 +135,20 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
         </button>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="relative border-2 border-gray-300 rounded-md overflow-hidden">
+          <div className="relative border-2 border-gray-300 rounded-md overflow-hidden bg-black">
             <video
               ref={videoRef}
-              className="w-full max-h-[300px] object-cover"
+              className="w-full max-h-[300px] object-cover bg-black"
               autoPlay
               playsInline
               muted
             />
           </div>
-          
-          <div className="flex gap-2 justify-center">
+          <div className="flex gap-2 justify-center mt-2">
             <button
               onClick={takePhoto}
               className="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition-colors"
+              disabled={!isStreaming}
             >
               Take Photo
             </button>
@@ -153,9 +159,11 @@ export default function CameraCapture({ onCapture, autoStart = true }: CameraCap
               Cancel
             </button>
           </div>
+          {!isStreaming && (
+            <div className="text-center text-gray-500 mt-2">Loading camera...</div>
+          )}
         </div>
       )}
-      
       {/* Hidden canvas for photo capture */}
       <canvas ref={canvasRef} className="hidden" />
     </div>

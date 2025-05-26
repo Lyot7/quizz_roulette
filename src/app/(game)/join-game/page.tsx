@@ -119,7 +119,10 @@ export default function JoinGame() {
               <CameraCapture onCapture={handleCapture} autoStart={true} />
               <Button 
                 variant="secondary" 
-                onClick={() => setStep('joining')} 
+                onClick={() => {
+                  setPhoto('/assets/images/placeholder.svg');
+                  setStep('joining');
+                }} 
                 isFullWidth
               >
                 Skip Photo
@@ -129,15 +132,13 @@ export default function JoinGame() {
 
           {step === 'joining' && (
             <div className="space-y-4">
-              {photo && (
-                <div className="flex justify-center mb-4">
-                  <img
-                    src={photo}
-                    alt="Player"
-                    className="w-32 h-32 object-cover rounded-full"
-                  />
-                </div>
-              )}
+              <div className="flex justify-center mb-4">
+                <img
+                  src={photo || '/assets/images/placeholder.svg'}
+                  alt="Player"
+                  className="w-32 h-32 object-cover rounded-full"
+                />
+              </div>
 
               <h2 className="text-xl font-medium text-center">Ready to join game?</h2>
 
