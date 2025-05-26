@@ -18,11 +18,10 @@ const {
 
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = 'localhost';
-const nextPort = 3000;
-const socketPort = 3001;
+const port = 3000;
 
 // Prepare Next.js app
-const app = next({ dev, hostname, port: nextPort });
+const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
@@ -30,7 +29,7 @@ app.prepare().then(() => {
   const io = new Server(server, {
     path: '/api/socket',
     cors: {
-      origin: `http://${hostname}:${nextPort}`,
+      origin: `http://${hostname}:${port}`,
       methods: ['GET', 'POST']
     },
     transports: ['websocket', 'polling'],
@@ -40,6 +39,7 @@ app.prepare().then(() => {
   });
 
   io.on('connection', (socket) => {
+    console.log('Socket.IO: Client connection attempt received.');
     console.log('Client connected with ID:', socket.id);
     socket.on('join_room', (data) => {
       console.log(`Received event: join_room from client ${socket.id}`, data);
@@ -74,13 +74,17 @@ app.prepare().then(() => {
     });
 
     socket.on('error', (error) => {
-      console.error(`Socket error for client ${socket.id}:`, error);
+      console.error('Socket.IO: Server-side socket error:', error);
     });
   });
   
+  // Log any server-level errors
+  io.engine.on('connection_error', (err) => {
+    console.error('Socket.IO: Engine connection error:', err);
+  });
+  
   // Start the server
-  server.listen(socketPort, () => {
-    console.log(`> Next.js server ready on http://${hostname}:${nextPort}`);
-    console.log(`> Socket.IO server is active on http://${hostname}:${socketPort}`);
+  server.listen(port, () => {
+    console.log(`> Next.js and Socket.IO server ready on http://${hostname}:${port}`);
   });
 }); 
