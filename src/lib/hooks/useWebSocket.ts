@@ -1,23 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
-import wsClient from '../websocket/client';
+import socketClient from '../websocket/client';
 import { EVENTS } from '../../constants/game';
 
-type WebSocketHandler = {
+type SocketHandler = {
   event: string;
   handler: (data: any) => void;
 };
 
-interface UseWebSocketProps {
+interface UseSocketProps {
   url?: string;
-  handlers?: WebSocketHandler[];
+  handlers?: SocketHandler[];
   autoConnect?: boolean;
 }
 
-export function useWebSocket({
+export function useSocket({
   url,
   handlers = [],
   autoConnect = false
-}: UseWebSocketProps = {}) {
+}: UseSocketProps = {}) {
   const [isConnected, setIsConnected] = useState(false);
 
   // Handle connection status
@@ -25,12 +25,12 @@ export function useWebSocket({
     const onConnect = () => setIsConnected(true);
     const onDisconnect = () => setIsConnected(false);
 
-    wsClient.on(EVENTS.CONNECT, onConnect);
-    wsClient.on(EVENTS.DISCONNECT, onDisconnect);
+    socketClient.on(EVENTS.CONNECT, onConnect);
+    socketClient.on(EVENTS.DISCONNECT, onDisconnect);
 
     return () => {
-      wsClient.off(EVENTS.CONNECT, onConnect);
-      wsClient.off(EVENTS.DISCONNECT, onDisconnect);
+      socketClient.off(EVENTS.CONNECT, onConnect);
+      socketClient.off(EVENTS.DISCONNECT, onDisconnect);
     };
   }, []);
 
@@ -40,13 +40,13 @@ export function useWebSocket({
 
     // Register all handlers
     handlers.forEach(({ event, handler }) => {
-      wsClient.on(event, handler);
+      socketClient.on(event, handler);
     });
 
     // Cleanup on unmount
     return () => {
       handlers.forEach(({ event, handler }) => {
-        wsClient.off(event, handler);
+        socketClient.off(event, handler);
       });
     };
   }, [handlers]);
@@ -54,26 +54,26 @@ export function useWebSocket({
   // Auto connect if URL is provided and autoConnect is true
   useEffect(() => {
     if (url && autoConnect && !isConnected) {
-      wsClient.connect(url);
+      socketClient.connect(url);
     }
     
     return () => {
       if (autoConnect) {
-        wsClient.disconnect();
+        socketClient.disconnect();
       }
     };
   }, [url, autoConnect, isConnected]);
 
   const connect = useCallback((socketUrl?: string) => {
-    wsClient.connect(socketUrl || url || '');
+    socketClient.connect(socketUrl || url || '');
   }, [url]);
 
   const disconnect = useCallback(() => {
-    wsClient.disconnect();
+    socketClient.disconnect();
   }, []);
 
   const send = useCallback((event: string, data?: any) => {
-    wsClient.send(event, data);
+    socketClient.send(event, data);
   }, []);
 
   return { isConnected, connect, disconnect, send };
