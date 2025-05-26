@@ -1,0 +1,63 @@
+# .cursorrules — Règles et guides pour le projet "Quiz Roulette Russe"
+
+## Contexte du projet
+- Application Next.js + TypeScript (frontend) et Node.js/Socket.IO (backend)
+- Jeu multijoueur : quiz "roulette russe" (voir règles ci-dessous)
+- Pas de base de données : les questions sont stockées côté front (JSON)
+- Gestion temps réel via WebSocket (Socket.IO)
+
+## Règles du jeu (rappel)
+- Chaque joueur commence à 7 points
+- À chaque question :
+  - Bonne réponse : +1 point
+  - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible)
+- La cible peut être visée lors d'une erreur d'un joueur pour perdre un point à sa place
+- Rooms gérées côté serveur, création de salle par un MJ, lien d'invitation
+- Accès refusé si éliminé/non inscrit
+- Questions et réponses dans le désordre
+
+## Bonnes pratiques & architecture
+- **Aucune duplication de logique** : toute logique doit être centralisée dans des modules/fichiers dédiés (ex : gestion des points, gestion des rooms, etc.)
+- **Séparation stricte des responsabilités** :
+  - Frontend : UI, gestion locale de l'état, affichage, questions (JSON)
+  - Backend : logique métier, gestion des rooms, synchronisation, WebSocket
+- **Pas de logique métier dans les composants React** : utiliser des hooks ou des services dédiés
+- **Pas de code mort ou inutilisé** : supprimer tout ce qui n'est plus utilisé
+- **Pas de code dupliqué** : factoriser les utilitaires, hooks, helpers, etc.
+- **Pas de state global non justifié** : privilégier le state local ou contextuel
+- **Pas de side-effects dans le rendu** : utiliser useEffect/useCallback
+- **Pas de socket ou logique réseau dans les hooks réutilisables** : la connexion WebSocket doit être gérée au plus haut niveau possible
+- **Pas de fichiers volumineux ou générés dans le repo** : node_modules, .next, dist, etc. doivent être ignorés (voir .gitignore)
+- **Documentation** : chaque module/fonction complexe doit être documenté (JSDoc ou README)
+- **Tests** : privilégier les fonctions pures et testables
+- **Respecter la structure du projet** :
+  - /client : Next.js (src/, components/, hooks/, questions/...)
+  - /server : Node.js/Socket.IO (src/, controllers/, services/, types/...)
+- **Pas de hardcoding** : utiliser des constantes, des types, des enums
+- **Utiliser TypeScript partout**
+- **Respecter les conventions de nommage** (camelCase, PascalCase, etc.)
+- **Commentaires utiles uniquement** : pas de commentaires évidents ou inutiles
+- **Relecture systématique avant commit**
+
+## Fonctionnalités imposées (à respecter)
+- Création de partie (room)
+- Inscription des joueurs (pseudo + photo)
+- WebSocket pour la gestion des points et états
+- Accès refusé si éliminé/non inscrit
+- Rooms multiples simultanées
+- Questions/réponses dans le désordre
+- Page hors-ligne (information)
+
+## Fonctionnalités bonus (si temps)
+- Notification push
+- Installation PWA
+- Changement de règles dynamique
+- Blocage anti-triche
+- Export CSV des stats
+
+## Conseils généraux
+- Toujours vérifier la structure du projet avant d'ajouter/modifier du code
+- Toujours vérifier les impacts sur les autres fichiers/modules lors d'une modification
+- Toujours supprimer ce qui est inutile ou obsolète
+- Toujours factoriser ce qui peut l'être
+- Toujours privilégier la maintenabilité et la clarté 
