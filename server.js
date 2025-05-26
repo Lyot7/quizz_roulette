@@ -73,45 +73,6 @@ app.prepare().then(() => {
       }
     });
 
-    // Handle Socket.IO messages
-    /*Object.values(EVENTS).forEach(event => {
-      socket.on(event, (data) => {
-        console.log(`Received event: ${event} from client ${socket.id}`, data);
-        
-        // Route to appropriate handler
-        switch (event) {
-          case EVENTS.JOIN_ROOM:
-            handleJoinRoom(data, socket);
-            break;
-            
-          case EVENTS.CREATE_ROOM:
-            handleCreateRoom(data, socket);
-            break;
-            
-          case EVENTS.START_GAME:
-            handleStartGame(data, socket);
-            break;
-            
-          case EVENTS.SUBMIT_ANSWER:
-            handleSubmitAnswer(data, socket);
-            break;
-            
-          case EVENTS.PLAY_ROULETTE:
-            handlePlayRoulette(data, socket);
-            break;
-            
-          case EVENTS.NEXT_QUESTION:
-            handleNextQuestion(data, socket);
-            break;
-            
-          default:
-            console.log(`Unknown event type: ${event}`);
-        }
-      });
-    });*/
-    
-
-    // Handle errors
     socket.on('error', (error) => {
       console.error(`Socket error for client ${socket.id}:`, error);
     });
