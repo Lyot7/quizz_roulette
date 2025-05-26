@@ -11,12 +11,16 @@ import { Player, Question, RouletteOutcome } from '@/types/game';
 import { useSocket } from '@/lib/hooks/useWebSocket';
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { useGameRoom } from '@/lib/hooks/useGameRoom';
 =======
 >>>>>>> 884ff2d (update)
 =======
 import { useGameRoom } from '@/lib/hooks/useGameRoom';
 >>>>>>> 59d1c03 (Safe connect to socket)
+=======
+import { useGameRoom } from '@/lib/hooks/useGameRoom';
+>>>>>>> 4e309de (Safe connect to socket)
 
 export default function GameRoom() {
   const router = useRouter();
@@ -42,8 +46,11 @@ export default function GameRoom() {
   // Initialize WebSocket connection
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 59d1c03 (Safe connect to socket)
+=======
+>>>>>>> 4e309de (Safe connect to socket)
   const {
     isConnected,
     isJoined,
@@ -58,6 +65,7 @@ export default function GameRoom() {
     roomId: typeof roomId === 'string' ? roomId : Array.isArray(roomId) ? roomId[0] : undefined,
     player,
     autoJoin: true
+<<<<<<< HEAD
 <<<<<<< HEAD
 =======
   const { isConnected, send } = useSocket({
@@ -114,6 +122,8 @@ export default function GameRoom() {
 >>>>>>> 884ff2d (update)
 =======
 >>>>>>> 59d1c03 (Safe connect to socket)
+=======
+>>>>>>> 4e309de (Safe connect to socket)
   });
 
   useEffect(() => {
@@ -163,6 +173,7 @@ export default function GameRoom() {
     if (isConnected) {
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
       startGameWS();
 =======
       send(EVENTS.START_GAME, { roomId });
@@ -170,6 +181,9 @@ export default function GameRoom() {
 =======
       startGameWS();
 >>>>>>> 59d1c03 (Safe connect to socket)
+=======
+      startGameWS();
+>>>>>>> 4e309de (Safe connect to socket)
     }
   };
 
