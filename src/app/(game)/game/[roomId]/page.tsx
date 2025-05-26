@@ -6,8 +6,9 @@ import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import { quizQuestions } from '@/constants/quizData';
 import { getShuffledQuestions, getRouletteOutcome } from '@/lib/utils/game';
-import { INITIAL_POINTS } from '@/constants/game';
+import { INITIAL_POINTS, EVENTS } from '@/constants/game';
 import { Player, Question, RouletteOutcome } from '@/types/game';
+import { useSocket } from '@/lib/hooks/useWebSocket';
 
 export default function GameRoom() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function GameRoom() {
   const [showRoulette, setShowRoulette] = useState(false);
   const [showOutcome, setShowOutcome] = useState(false);
   const [playingRoulette, setPlayingRoulette] = useState(false);
+  const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
   
   // Game states
   const [gameStarted, setGameStarted] = useState(false);
@@ -29,11 +31,63 @@ export default function GameRoom() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Initialize WebSocket connection
+  const { isConnected, send } = useSocket({
+    url: typeof window !== 'undefined' ? 'http://localhost:3001' : '',
+    autoConnect: true,
+    handlers: [
+      {
+        event: EVENTS.CONNECT,
+        handler: (data: { roomId?: string }) => {
+          console.log('Connected to server', data);
+          setError(null);
+          
+          // Only join room if we have a player and haven't joined yet
+          if (player && !hasJoinedRoom) {
+            console.log('Joining room after connection');
+            send(EVENTS.JOIN_ROOM, { 
+              roomId, 
+              player 
+            });
+            setHasJoinedRoom(true);
+          }
+        }
+      },
+      {
+        event: EVENTS.ERROR,
+        handler: (data: { message?: string }) => {
+          console.error('Server error:', data);
+          setError(data.message || 'An error occurred');
+        }
+      },
+      {
+        event: EVENTS.PLAYER_JOINED,
+        handler: (data: { players?: Player[] }) => {
+          if (data.players) {
+            setAllPlayers(data.players);
+          }
+        }
+      },
+      {
+        event: EVENTS.START_GAME,
+        handler: () => {
+          setGameStarted(true);
+          setCurrentQuestionIndex(0);
+          nextQuestion();
+        }
+      },
+      {
+        event: EVENTS.END_GAME,
+        handler: () => {
+          setGameEnded(true);
+        }
+      }
+    ]
+  });
+
   useEffect(() => {
     // Initialize the game
     try {
-      // In a real app, this would connect to websocket and fetch players
-      // For now, we'll use localStorage
       const storedPlayer = localStorage.getItem('player');
       const storedRoomId = localStorage.getItem('roomId');
       
@@ -54,16 +108,12 @@ export default function GameRoom() {
       };
       
       setPlayer(fullPlayer);
-      setAllPlayers([fullPlayer]); // In real app, we'd get all players from server
       
       // Initialize with shuffled questions
       const shuffled = getShuffledQuestions(quizQuestions);
       setQuestions(shuffled);
       
-      // Simulate connection delay
-      setTimeout(() => {
-        setIsLoading(false);
-      }, 1000);
+      setIsLoading(false);
     } catch (err) {
       console.error('Error initializing game:', err);
       setError('Failed to initialize game. Please try again.');
@@ -71,10 +121,17 @@ export default function GameRoom() {
     }
   }, [roomId, router]);
 
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      setHasJoinedRoom(false);
+    };
+  }, []);
+
   const startGame = () => {
-    setGameStarted(true);
-    setCurrentQuestionIndex(0);
-    nextQuestion();
+    if (isConnected) {
+      send(EVENTS.START_GAME, { roomId });
+    }
   };
 
   const nextQuestion = () => {

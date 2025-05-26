@@ -18,10 +18,11 @@ const {
 
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = 'localhost';
-const port = process.env.PORT || 3000;
+const nextPort = 3000;
+const socketPort = 3001;
 
 // Prepare Next.js app
-const app = next({ dev, hostname, port });
+const app = next({ dev, hostname, port: nextPort });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
@@ -29,7 +30,7 @@ app.prepare().then(() => {
   const io = new Server(server, {
     path: '/api/socket',
     cors: {
-      origin: '*',
+      origin: `http://${hostname}:${nextPort}`,
       methods: ['GET', 'POST']
     },
     transports: ['websocket', 'polling'],
@@ -117,8 +118,8 @@ app.prepare().then(() => {
   });
   
   // Start the server
-  server.listen(port, () => {
-    console.log(`> Server ready on http://${hostname}:${port}`);
-    console.log('> Socket.IO server is active');
+  server.listen(socketPort, () => {
+    console.log(`> Next.js server ready on http://${hostname}:${nextPort}`);
+    console.log(`> Socket.IO server is active on http://${hostname}:${socketPort}`);
   });
 }); 
