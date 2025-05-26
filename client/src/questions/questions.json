@@ -1,0 +1,31 @@
+[
+  {
+    "question": "Quel est le résultat de 2 + '2' en JavaScript ?",
+    "answers": [
+      { "text": "22", "correct": true },
+      { "text": "4", "correct": false },
+      { "text": "undefined", "correct": false }
+    ],
+    "type": "single"
+  },
+  {
+    "question": "Quels frameworks sont utilisés pour créer des applications web côté client ?",
+    "answers": [
+      { "text": "React", "correct": true },
+      { "text": "Vue.js", "correct": true },
+      { "text": "Node.js", "correct": false }
+    ],
+    "type": "multiple"
+  },
+  {
+    "question": "Quelle méthode permet de parcourir un tableau en JavaScript ?",
+    "answers": [
+      { "text": "forEach", "correct": true },
+      { "text": "map", "correct": true },
+      { "text": "filter", "correct": true },
+      { "text": "reduce", "correct": true },
+      { "text": "select", "correct": false }
+    ],
+    "type": "multiple"
+  }
+] 

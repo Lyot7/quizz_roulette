@@ -18,6 +18,7 @@
 
 ## Bonnes pratiques & architecture
 - **Aucune duplication de logique** : toute logique doit être centralisée dans des modules/fichiers dédiés (ex : gestion des points, gestion des rooms, etc.)
+- **Tous les types TypeScript partagés doivent être placés dans le dossier /types à la racine du monorepo, et jamais dupliqués dans client ou server.**
 - **Séparation stricte des responsabilités** :
   - Frontend : UI, gestion locale de l'état, affichage, questions (JSON)
   - Backend : logique métier, gestion des rooms, synchronisation, WebSocket
@@ -38,6 +39,7 @@
 - **Respecter les conventions de nommage** (camelCase, PascalCase, etc.)
 - **Commentaires utiles uniquement** : pas de commentaires évidents ou inutiles
 - **Relecture systématique avant commit**
+- **Toujours utiliser des import aliases** (ex: @/types, @/components) pour éviter les chemins relatifs complexes et améliorer la maintenabilité
 
 ## Fonctionnalités imposées (à respecter)
 - Création de partie (room)
