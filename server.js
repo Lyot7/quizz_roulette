@@ -19,14 +19,18 @@ const {
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = 'localhost';
 <<<<<<< HEAD
+<<<<<<< HEAD
 const port = 3000;
 =======
 const nextPort = 3000;
 const socketPort = 3001;
 >>>>>>> 884ff2d (update)
+=======
+const port = 3000;
+>>>>>>> 59d1c03 (Safe connect to socket)
 
 // Prepare Next.js app
-const app = next({ dev, hostname, port: nextPort });
+const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
@@ -35,10 +39,14 @@ app.prepare().then(() => {
     path: '/api/socket',
     cors: {
 <<<<<<< HEAD
+<<<<<<< HEAD
       origin: `http://${hostname}:${port}`,
 =======
       origin: `http://${hostname}:${nextPort}`,
 >>>>>>> 884ff2d (update)
+=======
+      origin: `http://${hostname}:${port}`,
+>>>>>>> 59d1c03 (Safe connect to socket)
       methods: ['GET', 'POST']
     },
     transports: ['websocket', 'polling'],
@@ -94,6 +102,7 @@ app.prepare().then(() => {
   
   // Start the server
 <<<<<<< HEAD
+<<<<<<< HEAD
   server.listen(port, () => {
     console.log(`> Next.js and Socket.IO server ready on http://${hostname}:${port}`);
 =======
@@ -101,5 +110,9 @@ app.prepare().then(() => {
     console.log(`> Next.js server ready on http://${hostname}:${nextPort}`);
     console.log(`> Socket.IO server is active on http://${hostname}:${socketPort}`);
 >>>>>>> 884ff2d (update)
+=======
+  server.listen(port, () => {
+    console.log(`> Next.js and Socket.IO server ready on http://${hostname}:${port}`);
+>>>>>>> 59d1c03 (Safe connect to socket)
   });
 }); 

@@ -10,9 +10,13 @@ import { INITIAL_POINTS, EVENTS } from '@/constants/game';
 import { Player, Question, RouletteOutcome } from '@/types/game';
 import { useSocket } from '@/lib/hooks/useWebSocket';
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { useGameRoom } from '@/lib/hooks/useGameRoom';
 =======
 >>>>>>> 884ff2d (update)
+=======
+import { useGameRoom } from '@/lib/hooks/useGameRoom';
+>>>>>>> 59d1c03 (Safe connect to socket)
 
 export default function GameRoom() {
   const router = useRouter();
@@ -37,6 +41,9 @@ export default function GameRoom() {
 
   // Initialize WebSocket connection
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 59d1c03 (Safe connect to socket)
   const {
     isConnected,
     isJoined,
@@ -51,6 +58,7 @@ export default function GameRoom() {
     roomId: typeof roomId === 'string' ? roomId : Array.isArray(roomId) ? roomId[0] : undefined,
     player,
     autoJoin: true
+<<<<<<< HEAD
 =======
   const { isConnected, send } = useSocket({
     url: typeof window !== 'undefined' ? 'http://localhost:3001' : '',
@@ -104,6 +112,8 @@ export default function GameRoom() {
       }
     ]
 >>>>>>> 884ff2d (update)
+=======
+>>>>>>> 59d1c03 (Safe connect to socket)
   });
 
   useEffect(() => {
@@ -152,10 +162,14 @@ export default function GameRoom() {
   const startGame = () => {
     if (isConnected) {
 <<<<<<< HEAD
+<<<<<<< HEAD
       startGameWS();
 =======
       send(EVENTS.START_GAME, { roomId });
 >>>>>>> 884ff2d (update)
+=======
+      startGameWS();
+>>>>>>> 59d1c03 (Safe connect to socket)
     }
   };
 
