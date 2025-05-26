@@ -1,19 +1,16 @@
+import { io, Socket } from 'socket.io-client';
 import { EVENTS } from '../../constants/game';
 
 type Callback = (data?: any) => void;
-type EventsMap = Record<string, Callback[]>;
+type EventsMap = { [key: string]: Callback[] };
 
-class WebSocketClient {
-  private socket: WebSocket | null = null;
+class SocketIOClient {
+  private socket: Socket | null = null;
   private events: EventsMap = {};
-  private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
-  private reconnectDelay = 1000;
   private url: string | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
-      // Only initialize in browser environment
       this.setupBeforeUnload();
     }
   }
@@ -21,76 +18,59 @@ class WebSocketClient {
   connect(customUrl?: string): void {
     if (typeof window === 'undefined') return;
     
-    // Generate WebSocket URL based on current location
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    // Generate Socket.IO URL based on current location
+    const protocol = window.location.protocol;
     const host = window.location.host;
-    const url = customUrl || `${protocol}//${host}/api/socket`;
+    const url = customUrl || `${protocol}//${host}`;
     
     this.url = url;
-    console.log(`Connecting to WebSocket at ${url}`);
+    console.log(`Attempting to connect to Socket.IO at ${url}`);
     
-    this.socket = new WebSocket(url);
+    this.socket = io(url, {
+      path: '/api/socket',
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      transports: ['websocket', 'polling'],
+      autoConnect: true,
+      forceNew: true,
+    });
 
-    this.socket.onopen = () => {
-      console.log('WebSocket connection established');
-      this.reconnectAttempts = 0;
+    this.socket.on('connect', () => {
+      console.log('Socket.IO connection established successfully');
       this.trigger(EVENTS.CONNECT);
-    };
+    });
 
-    this.socket.onclose = (event) => {
-      console.log(`WebSocket connection closed: code ${event.code}`, event.reason);
-      this.trigger(EVENTS.DISCONNECT);
-      this.attemptReconnect();
-    };
-
-    this.socket.onerror = (error) => {
-      console.error('WebSocket error:', error);
+    this.socket.on('connect_error', (error) => {
+      console.error('Socket.IO connection error:', error.message);
       this.trigger(EVENTS.ERROR, error);
-    };
+    });
 
-    this.socket.onmessage = (message) => {
-      try {
-        const parsedMessage = JSON.parse(message.data);
-        const { event, data } = parsedMessage;
-        
-        console.log(`Received WebSocket event: ${event}`, data);
-        if (event) {
-          this.trigger(event, data);
-        }
-      } catch (error) {
-        console.error('Error parsing message:', error);
-      }
-    };
+    this.socket.on('disconnect', (reason) => {
+      console.log(`Socket.IO connection disconnected. Reason: ${reason}`);
+      this.trigger(EVENTS.DISCONNECT);
+    });
+
+    this.socket.on('error', (error) => {
+      console.error('Socket.IO error:', error);
+    });
+
+    // Set up event listeners for all game events
+    Object.values(EVENTS).forEach(event => {
+      this.socket?.on(event, (data:any) => {
+        console.log(`Received Socket.IO event: ${event}`, data);
+        this.trigger(event, data);
+      });
+    });
   }
 
   disconnect(): void {
     if (this.socket) {
-      console.log('Disconnecting WebSocket');
+      console.log('Disconnecting Socket.IO');
       this.url = null;
-      this.socket.close();
+      this.socket.disconnect();
       this.socket = null;
     }
-  }
-
-  private attemptReconnect(): void {
-    if (!this.url || this.reconnectAttempts >= this.maxReconnectAttempts) return;
-
-    console.log(`Attempting to reconnect (${this.reconnectAttempts + 1}/${this.maxReconnectAttempts})...`);
-    setTimeout(() => {
-      this.reconnectAttempts += 1;
-      this.connect(this.url!);
-    }, this.reconnectDelay * this.reconnectAttempts);
-  }
-
-  send(event: string, data?: any): void {
-    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
-      console.error('WebSocket is not connected, cannot send message');
-      return;
-    }
-
-    const message = JSON.stringify({ event, data });
-    console.log(`Sending WebSocket event: ${event}`, data);
-    this.socket.send(message);
   }
 
   on(event: string, callback: Callback): void {
@@ -100,23 +80,24 @@ class WebSocketClient {
     this.events[event].push(callback);
   }
 
-  off(event: string, callback?: Callback): void {
-    if (!callback) {
-      delete this.events[event];
-      return;
-    }
-
-    const callbacks = this.events[event];
-    if (callbacks) {
-      this.events[event] = callbacks.filter(cb => cb !== callback);
-    }
+  off(event: string, callback: Callback): void {
+    if (!this.events[event]) return;
+    this.events[event] = this.events[event].filter(cb => cb !== callback);
   }
 
   private trigger(event: string, data?: any): void {
-    const callbacks = this.events[event];
-    if (callbacks) {
-      callbacks.forEach(callback => callback(data));
+    if (!this.events[event]) return;
+    this.events[event].forEach(callback => callback(data));
+  }
+
+  send(event: string, data?: any): void {
+    if (!this.socket?.connected) {
+      console.error('Socket.IO is not connected, cannot send message');
+      return;
     }
+
+    console.log(`Sending Socket.IO event: ${event}`, data);
+    this.socket.emit(event, data);
   }
 
   private setupBeforeUnload(): void {
@@ -129,5 +110,5 @@ class WebSocketClient {
 }
 
 // Create a singleton instance
-const wsClient = new WebSocketClient();
-export default wsClient; 
+const socketClient = new SocketIOClient();
+export default socketClient; 

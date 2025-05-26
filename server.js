@@ -1,7 +1,7 @@
 const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
-const WebSocket = require('ws');
+const { Server } = require('socket.io');
 
 // Import game logic
 const {
@@ -25,112 +25,100 @@ const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
-  // Create HTTP server
-  const server = createServer(async (req, res) => {
-    try {
-      // Parse URL
-      const parsedUrl = parse(req.url, true);
-      
-      // Let Next.js handle the request
-      await handle(req, res, parsedUrl);
-    } catch (err) {
-      console.error('Error handling request:', err);
-      res.statusCode = 500;
-      res.end('Internal Server Error');
-    }
+  const server = createServer(handle);
+  const io = new Server(server, {
+    path: '/api/socket',
+    cors: {
+      origin: '*',
+      methods: ['GET', 'POST']
+    },
+    transports: ['websocket', 'polling'],
+    pingTimeout: 60000,
+    pingInterval: 25000,
+    connectTimeout: 45000,
   });
 
-  // Create WebSocket server
-  const wss = new WebSocket.Server({ server });
-  
-  // WebSocket connection handling
-  wss.on('connection', (ws) => {
-    console.log('Client connected');
-    
-    ws.isAlive = true;
-    
-    // Handle ping/pong to keep connections alive
-    ws.on('pong', () => {
-      ws.isAlive = true;
+  io.on('connection', (socket) => {
+    console.log('Client connected with ID:', socket.id);
+    socket.on('join_room', (data) => {
+      console.log(`Received event: join_room from client ${socket.id}`, data);
+      handleJoinRoom(data, socket);
     });
-    
-    // Handle WebSocket messages
-    ws.on('message', (message) => {
-      try {
-        const { event, data } = JSON.parse(message);
-        console.log(`Received event: ${event}`, data);
+    socket.on('create_room', (data) => {
+      console.log(`Received event: create_room from client ${socket.id}`, data);
+      handleCreateRoom(data, socket);
+    });
+    socket.on('start_game', (data) => {
+      console.log(`Received event: start_game from client ${socket.id}`, data);
+      handleStartGame(data, socket);
+    });
+    socket.on('submit_answer', (data) => {
+      console.log(`Received event: submit_answer from client ${socket.id}`, data);
+      handleSubmitAnswer(data, socket);
+    });
+    socket.on('play_roulette', (data) => {
+      console.log(`Received event: play_roulette from client ${socket.id}`, data);
+      handlePlayRoulette(data, socket);
+    });
+    socket.on('next_question', (data) => {
+      console.log(`Received event: next_question from client ${socket.id}`, data);
+      handleNextQuestion(data, socket);
+    });
+    socket.on('disconnect', (reason) => {
+      console.log(`Client ${socket.id} disconnected. Reason: ${reason}`);
+      // Check if we have room and player IDs before calling disconnect handler
+      if (socket.roomId && socket.playerId) {
+        handlePlayerDisconnect(socket.roomId, socket.playerId);
+      }
+    });
+
+    // Handle Socket.IO messages
+    /*Object.values(EVENTS).forEach(event => {
+      socket.on(event, (data) => {
+        console.log(`Received event: ${event} from client ${socket.id}`, data);
         
         // Route to appropriate handler
         switch (event) {
           case EVENTS.JOIN_ROOM:
-            handleJoinRoom(data, ws);
+            handleJoinRoom(data, socket);
             break;
             
           case EVENTS.CREATE_ROOM:
-            handleCreateRoom(data, ws);
+            handleCreateRoom(data, socket);
             break;
             
           case EVENTS.START_GAME:
-            handleStartGame(data, ws);
+            handleStartGame(data, socket);
             break;
             
           case EVENTS.SUBMIT_ANSWER:
-            handleSubmitAnswer(data, ws);
+            handleSubmitAnswer(data, socket);
             break;
             
           case EVENTS.PLAY_ROULETTE:
-            handlePlayRoulette(data, ws);
+            handlePlayRoulette(data, socket);
             break;
             
           case EVENTS.NEXT_QUESTION:
-            handleNextQuestion(data, ws);
+            handleNextQuestion(data, socket);
             break;
             
           default:
             console.log(`Unknown event type: ${event}`);
         }
-      } catch (error) {
-        console.error('Error processing message:', error);
-      }
-    });
+      });
+    });*/
     
-    // Handle disconnection
-    ws.on('close', () => {
-      console.log('Client disconnected');
-      // Check if we have room and player IDs before calling disconnect handler
-      if (ws.roomId && ws.playerId) {
-        handlePlayerDisconnect(ws.roomId, ws.playerId);
-      } else {
-        handlePlayerDisconnect(ws);  // Fall back to original method
-      }
+
+    // Handle errors
+    socket.on('error', (error) => {
+      console.error(`Socket error for client ${socket.id}:`, error);
     });
-  });
-  
-  // Set up ping interval to detect dead connections
-  const interval = setInterval(() => {
-    wss.clients.forEach((ws) => {
-      if (ws.isAlive === false) {
-        // Check if we have room and player IDs before calling disconnect handler
-        if (ws.roomId && ws.playerId) {
-          handlePlayerDisconnect(ws.roomId, ws.playerId);
-        } else {
-          handlePlayerDisconnect(ws);  // Fall back to original method
-        }
-        return ws.terminate();
-      }
-      
-      ws.isAlive = false;
-      ws.ping();
-    });
-  }, 30000);
-  
-  wss.on('close', () => {
-    clearInterval(interval);
   });
   
   // Start the server
   server.listen(port, () => {
     console.log(`> Server ready on http://${hostname}:${port}`);
-    console.log('> WebSocket server is active');
+    console.log('> Socket.IO server is active');
   });
 }); 
