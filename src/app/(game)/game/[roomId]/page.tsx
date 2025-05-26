@@ -9,7 +9,10 @@ import { getShuffledQuestions, getRouletteOutcome } from '@/lib/utils/game';
 import { INITIAL_POINTS, EVENTS } from '@/constants/game';
 import { Player, Question, RouletteOutcome } from '@/types/game';
 import { useSocket } from '@/lib/hooks/useWebSocket';
+<<<<<<< HEAD
 import { useGameRoom } from '@/lib/hooks/useGameRoom';
+=======
+>>>>>>> 884ff2d (update)
 
 export default function GameRoom() {
   const router = useRouter();
@@ -33,6 +36,7 @@ export default function GameRoom() {
   const [error, setError] = useState<string | null>(null);
 
   // Initialize WebSocket connection
+<<<<<<< HEAD
   const {
     isConnected,
     isJoined,
@@ -47,6 +51,59 @@ export default function GameRoom() {
     roomId: typeof roomId === 'string' ? roomId : Array.isArray(roomId) ? roomId[0] : undefined,
     player,
     autoJoin: true
+=======
+  const { isConnected, send } = useSocket({
+    url: typeof window !== 'undefined' ? 'http://localhost:3001' : '',
+    autoConnect: true,
+    handlers: [
+      {
+        event: EVENTS.CONNECT,
+        handler: (data: { roomId?: string }) => {
+          console.log('Connected to server', data);
+          setError(null);
+          
+          // Only join room if we have a player and haven't joined yet
+          if (player && !hasJoinedRoom) {
+            console.log('Joining room after connection');
+            send(EVENTS.JOIN_ROOM, { 
+              roomId, 
+              player 
+            });
+            setHasJoinedRoom(true);
+          }
+        }
+      },
+      {
+        event: EVENTS.ERROR,
+        handler: (data: { message?: string }) => {
+          console.error('Server error:', data);
+          setError(data.message || 'An error occurred');
+        }
+      },
+      {
+        event: EVENTS.PLAYER_JOINED,
+        handler: (data: { players?: Player[] }) => {
+          if (data.players) {
+            setAllPlayers(data.players);
+          }
+        }
+      },
+      {
+        event: EVENTS.START_GAME,
+        handler: () => {
+          setGameStarted(true);
+          setCurrentQuestionIndex(0);
+          nextQuestion();
+        }
+      },
+      {
+        event: EVENTS.END_GAME,
+        handler: () => {
+          setGameEnded(true);
+        }
+      }
+    ]
+>>>>>>> 884ff2d (update)
   });
 
   useEffect(() => {
@@ -94,7 +151,11 @@ export default function GameRoom() {
 
   const startGame = () => {
     if (isConnected) {
+<<<<<<< HEAD
       startGameWS();
+=======
+      send(EVENTS.START_GAME, { roomId });
+>>>>>>> 884ff2d (update)
     }
   };
 
