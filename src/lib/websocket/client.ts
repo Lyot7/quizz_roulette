@@ -107,6 +107,10 @@ class SocketIOClient {
       });
     }
   }
+
+  public get isConnected(): boolean {
+    return !!this.socket?.connected;
+  }
 }
 
 // Create a singleton instance
