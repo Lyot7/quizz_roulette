@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import wsClient from '@/lib/websocket/client';
-import { useWebSocket } from './useWebSocket';
+import socketClient from '@/lib/websocket/client';
+import { useSocket } from './useWebSocket';
 import { EVENTS } from '@/constants/game';
 import { Player } from '@/types/game';
 
@@ -62,7 +62,7 @@ export function useGameRoom({
   ];
   
   // Initialize WebSocket connection
-  const { isConnected, connect, send } = useWebSocket({
+  const { isConnected, connect, send } = useSocket({
     handlers: wsHandlers
   });
   
@@ -82,16 +82,29 @@ export function useGameRoom({
       setError('Room ID is required');
       return;
     }
-    
-    if (!isConnected) {
-      connect();
+    if (!playerData) {
+      setError('Player data is required');
+      return;
     }
-    
+    if (!isConnected) {
+      // Wait for connection before sending join event
+      connect();
+      // Use a short interval to check connection
+      const interval = setInterval(() => {
+        if (socketClient.isConnected) {
+          clearInterval(interval);
+          send(EVENTS.JOIN_ROOM, { roomId, player: playerData });
+          setIsJoined(true);
+        }
+      }, 100);
+      // Timeout after 5 seconds
+      setTimeout(() => clearInterval(interval), 5000);
+      return;
+    }
     send(EVENTS.JOIN_ROOM, { 
       roomId, 
       player: playerData 
     });
-    
     setIsJoined(true);
   }, [isConnected, connect, send]);
   
@@ -107,10 +120,23 @@ export function useGameRoom({
   
   // Handle auto-join if configured
   useEffect(() => {
-    if (autoJoin && player && roomId && isConnected && !isJoined) {
-      joinRoom(roomId, player);
+    if (autoJoin && player && roomId && !isJoined) {
+      if (isConnected) {
+        joinRoom(roomId, player);
+      } else {
+        connect();
+        // Wait for connection before joining
+        const interval = setInterval(() => {
+          if (socketClient.isConnected) {
+            clearInterval(interval);
+            joinRoom(roomId, player);
+          }
+        }, 100);
+        // Timeout after 5 seconds
+        setTimeout(() => clearInterval(interval), 5000);
+      }
     }
-  }, [autoJoin, player, roomId, isConnected, isJoined, joinRoom]);
+  }, [autoJoin, player, roomId, isConnected, isJoined, joinRoom, connect]);
   
   return {
     isConnected,
