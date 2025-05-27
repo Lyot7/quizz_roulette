@@ -30,7 +30,9 @@
       "@components/*": ["components/*"],
       "@hooks/*": ["hooks/*"],
       "@types/*": ["../../types/*"],
-      "@utils/*": ["utils/*"]
+      "@utils/*": ["utils/*"],
+      "@context/*": ["context/*"],
+      "@/context/*": ["context/*"]
     }
   },
   "include": [

@@ -20,7 +20,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         isTarget: false,
       };
       roomService.addPlayer(room.id, newPlayer);
-      io.to(room.id).emit('players_update', room.players);
+      io.to(room.id).emit('players_update', {
+        players: room.players,
+        masterId: room.masterId,
+        started: room.started,
+        id: room.id,
+      });
       socket.join(room.id);
       callback(room.id);
     });
@@ -28,7 +33,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     socket.on('get_players', (roomId: string) => {
       const room = roomService.getRoom(roomId);
       if (room) {
-        socket.emit('players_update', room.players);
+        socket.emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
       }
     });
 
@@ -53,7 +63,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       };
       roomService.addPlayer(roomId, newPlayer);
       socket.join(roomId);
-      io.to(roomId).emit('players_update', room.players);
+      io.to(roomId).emit('players_update', {
+        players: room.players,
+        masterId: room.masterId,
+        started: room.started,
+        id: room.id,
+      });
       callback(true);
     });
 
@@ -135,7 +150,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
       }
       callback({ correct: isCorrect, points: player.points, nextQuestion: questions[room.currentQuestionIndex] });
-      io.to(roomId).emit('players_update', room.players);
+      io.to(roomId).emit('players_update', {
+        players: room.players,
+        masterId: room.masterId,
+        started: room.started,
+        id: room.id,
+      });
     });
 
     /**
@@ -157,7 +177,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         room.answersGiven.push(player.id);
         if (checkElimination(player, room, io, roomId, callback)) return;
         callback({ points: player.points });
-        io.to(roomId).emit('players_update', room.players);
+        io.to(roomId).emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
         return;
       }
       // Roulette russe : rien, -2, -8, ou devenir la cible
@@ -185,7 +210,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       room.answersGiven.push(player.id);
       if (checkElimination(player, room, io, roomId, callback, false, rouletteResult)) return;
       callback({ points: player.points, rouletteResult });
-      io.to(roomId).emit('players_update', room.players);
+      io.to(roomId).emit('players_update', {
+        players: room.players,
+        masterId: room.masterId,
+        started: room.started,
+        id: room.id,
+      });
     });
 
     /**
@@ -195,7 +225,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       if (player.points <= 0) {
         player.status = 'eliminated';
         callback({ correct, points: player.points, eliminated: true, rouletteResult });
-        io.to(roomId).emit('players_update', room.players);
+        io.to(roomId).emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
         // Fin de partie : un seul joueur actif
         const activePlayers = room.players.filter((p: Player) => p.status === 'active');
         if (activePlayers.length === 1) {
@@ -212,6 +247,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       callback(openRooms);
     });
 
-    // ... autres handlers à ajouter (answer_question, roulette, etc.)
+    socket.on('disconnect', () => {
+      // Parcours toutes les rooms pour voir si le MJ se déconnecte
+      for (const [roomId, room] of roomService.getAllRooms().entries()) {
+        if (room.masterId === socket.id) {
+          io.to(roomId).emit('room_closed');
+          roomService.getAllRooms().delete(roomId);
+        }
+      }
+    });
   });
 } 

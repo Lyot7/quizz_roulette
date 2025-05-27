@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@components/Button';
 import { WebcamCapture } from '@components/WebcamCapture';
 import { useSocket } from '@hooks/useSocket';
+// @ts-ignore
 import type { Player } from '@types/game';
 
 export default function JoinGame() {
@@ -17,19 +18,29 @@ export default function JoinGame() {
   const router = useRouter();
 
   useEffect(() => {
-    fetchOpenRooms().then(setOpenRooms);
+    console.log('[Join] useEffect fetchOpenRooms', { fetchOpenRooms });
+    fetchOpenRooms().then(rooms => {
+      setOpenRooms(rooms);
+      console.log('[Join] openRooms fetched', rooms);
+    });
   }, [fetchOpenRooms]);
 
   const handleJoinRoom = () => {
-    if (!pseudo || !roomId || !socket) return;
+    console.log('[Join] handleJoinRoom called', { pseudo, roomId, socket });
+    if (!pseudo || !roomId || !socket) {
+      console.log('[Join] Missing field', { pseudo, roomId, socket });
+      return;
+    }
     setLoading(true);
     setError('');
     const player: Partial<Player> = {
       name: pseudo,
       photoUrl: photo || undefined,
     };
+    console.log('[Join] Emitting join_room', { roomId, player });
     socket.emit('join_room', roomId, player, (success: boolean) => {
       setLoading(false);
+      console.log('[Join] join_room callback', { success });
       if (success) {
         router.push(`/room/${roomId}`);
       } else {
@@ -43,6 +54,15 @@ export default function JoinGame() {
       <main className="w-full max-w-md flex flex-col items-center gap-8">
         <h1 className="text-3xl font-bold text-neutral-900 text-center">Rejoindre une partie</h1>
         <div className="w-full flex flex-col gap-4 bg-white rounded-lg shadow p-6">
+          <label className="font-medium text-neutral-700">Code de la room</label>
+          <input
+            className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
+            value={roomId}
+            onChange={e => setRoomId(e.target.value)}
+            placeholder="Ex: 4F7A2B"
+            maxLength={8}
+            required
+          />
           {openRooms.length > 0 && (
             <div>
               <div className="font-medium text-neutral-700 mb-2">Rooms ouvertes :</div>
@@ -58,19 +78,6 @@ export default function JoinGame() {
                 ))}
               </div>
             </div>
-          )}
-          {!roomId && (
-            <>
-              <label className="font-medium text-neutral-700">Code de la room</label>
-              <input
-                className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
-                value={roomId}
-                onChange={e => setRoomId(e.target.value)}
-                placeholder="Ex: 4F7A2B"
-                maxLength={8}
-                required
-              />
-            </>
           )}
           <label className="font-medium text-neutral-700 mt-4">Pseudo</label>
           <input

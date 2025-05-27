@@ -32,6 +32,10 @@ export class RoomService {
     return Array.from(this.rooms.values()).filter(room => !room.started && room.players.length < maxPlayers);
   }
 
+  getAllRooms() {
+    return this.rooms;
+  }
+
   // ... autres méthodes à ajouter (removePlayer, startGame, updatePoints, roulette, etc.)
 
   private generateRoomId(): string {
