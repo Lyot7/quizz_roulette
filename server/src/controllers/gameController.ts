@@ -206,6 +206,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       return false;
     }
 
+    // Handler pour lister les rooms ouvertes
+    socket.on('list_open_rooms', (callback: (rooms: { id: string, players: number }[]) => void) => {
+      const openRooms = roomService.listOpenRooms().map(room => ({ id: room.id, players: room.players.length }));
+      callback(openRooms);
+    });
+
     // ... autres handlers à ajouter (answer_question, roulette, etc.)
   });
 } 

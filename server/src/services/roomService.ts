@@ -28,6 +28,10 @@ export class RoomService {
     return this.rooms.get(roomId.toUpperCase());
   }
 
+  listOpenRooms(maxPlayers: number = 8): Room[] {
+    return Array.from(this.rooms.values()).filter(room => !room.started && room.players.length < maxPlayers);
+  }
+
   // ... autres méthodes à ajouter (removePlayer, startGame, updatePoints, roulette, etc.)
 
   private generateRoomId(): string {

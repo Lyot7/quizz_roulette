@@ -6,11 +6,11 @@ import type { Player } from '@types/game';
 
 export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
-  const socket = useSocket();
+  const { socket } = useSocket();
   const [players, setPlayers] = useState<Player[]>([]);
 
   useEffect(() => {
-    if (!socket || !roomId) return;
+    if (!socket || !socket.emit || !roomId) return;
     socket.emit('get_players', roomId);
     socket.on('players_update', setPlayers);
     return () => {

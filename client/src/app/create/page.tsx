@@ -10,11 +10,11 @@ export default function CreateGame() {
   const [pseudo, setPseudo] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const socket = useSocket();
+  const { socket } = useSocket();
   const router = useRouter();
 
   const handleCreateRoom = () => {
-    if (!pseudo || !socket) return;
+    if (!pseudo || !socket || !socket.emit) return;
     setLoading(true);
     const player: Partial<Player> = {
       name: pseudo,

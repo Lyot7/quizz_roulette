@@ -1,5 +1,5 @@
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@components/Button';
 import { WebcamCapture } from '@components/WebcamCapture';
@@ -12,8 +12,13 @@ export default function JoinGame() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const socket = useSocket();
+  const [openRooms, setOpenRooms] = useState<{ id: string, players: number }[]>([]);
+  const { socket, fetchOpenRooms } = useSocket();
   const router = useRouter();
+
+  useEffect(() => {
+    fetchOpenRooms().then(setOpenRooms);
+  }, [fetchOpenRooms]);
 
   const handleJoinRoom = () => {
     if (!pseudo || !roomId || !socket) return;
@@ -38,15 +43,35 @@ export default function JoinGame() {
       <main className="w-full max-w-md flex flex-col items-center gap-8">
         <h1 className="text-3xl font-bold text-neutral-900 text-center">Rejoindre une partie</h1>
         <div className="w-full flex flex-col gap-4 bg-white rounded-lg shadow p-6">
-          <label className="font-medium text-neutral-700">Code de la room</label>
-          <input
-            className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
-            value={roomId}
-            onChange={e => setRoomId(e.target.value)}
-            placeholder="Ex: 4F7A2B"
-            maxLength={8}
-            required
-          />
+          {openRooms.length > 0 && (
+            <div>
+              <div className="font-medium text-neutral-700 mb-2">Rooms ouvertes :</div>
+              <div className="flex flex-col gap-2 mb-4">
+                {openRooms.map(room => (
+                  <button
+                    key={room.id}
+                    className={`border rounded px-3 py-2 text-left hover:bg-neutral-100 transition ${roomId === room.id ? 'bg-neutral-200 border-neutral-400' : ''}`}
+                    onClick={() => setRoomId(room.id)}
+                  >
+                    <span className="font-mono font-bold">{room.id}</span> <span className="text-xs text-neutral-500">({room.players} joueur{room.players > 1 ? 's' : ''})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!roomId && (
+            <>
+              <label className="font-medium text-neutral-700">Code de la room</label>
+              <input
+                className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
+                value={roomId}
+                onChange={e => setRoomId(e.target.value)}
+                placeholder="Ex: 4F7A2B"
+                maxLength={8}
+                required
+              />
+            </>
+          )}
           <label className="font-medium text-neutral-700 mt-4">Pseudo</label>
           <input
             className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
