@@ -2,7 +2,9 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@types/*": ["types/*"]
+      "@types/*": ["types/*"],
+      "@components/*": ["client/components/*"],
+      "@hooks/*": ["client/src/hooks/*"]
     }
   }
 } 
