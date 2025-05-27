@@ -26,16 +26,13 @@ export default function RoomPage() {
           {players.map((player) => (
             <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4">
               {player.photoUrl ? (
-                <img src={player.photoUrl} alt={player.name} className="w-16 h-16 rounded-full object-cover mb-2" />
+                <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
               ) : (
-                <div className="w-16 h-16 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-2xl">
+                <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
                   <span>{player.name[0]?.toUpperCase() || '?'}</span>
                 </div>
               )}
-              <span className="font-medium text-neutral-800">{player.name}</span>
-              <span className="text-xs text-neutral-500">{player.points} pts</span>
-              {player.isTarget && <span className="text-xs text-red-500 font-bold mt-1">🎯 Cible</span>}
-              {player.status === 'eliminated' && <span className="text-xs text-red-400 mt-1">Éliminé</span>}
+              <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
             </div>
           ))}
         </div>
