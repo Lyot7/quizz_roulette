@@ -21,7 +21,7 @@ export default function RoomPage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4">
       <main className="w-full max-w-xl flex flex-col items-center gap-8">
-        <h1 className="text-3xl font-bold text-neutral-900 text-center">Salle {roomId}</h1>
+        <h1 className="text-3xl font-bold text-neutral-900 text-center">Salle {roomId.toUpperCase()}</h1>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
           {players.map((player) => (
             <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4">

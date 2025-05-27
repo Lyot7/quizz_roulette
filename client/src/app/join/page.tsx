@@ -41,9 +41,9 @@ export default function JoinGame() {
           <label className="font-medium text-neutral-700">Code de la room</label>
           <input
             className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
-            value={roomId}
-            onChange={e => setRoomId(e.target.value)}
-            placeholder="Ex: 4f7a2b"
+            value={roomId.toUpperCase()}
+            onChange={e => setRoomId(e.target.value.toUpperCase())}
+            placeholder="Ex: 4F7A2B"
             maxLength={8}
             required
           />

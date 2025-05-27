@@ -18,19 +18,19 @@ export class RoomService {
   }
 
   addPlayer(roomId: string, player: Player): boolean {
-    const room = this.rooms.get(roomId);
+    const room = this.rooms.get(roomId.toUpperCase());
     if (!room) return false;
     room.players.push(player);
     return true;
   }
 
   getRoom(roomId: string): Room | undefined {
-    return this.rooms.get(roomId);
+    return this.rooms.get(roomId.toUpperCase());
   }
 
   // ... autres méthodes à ajouter (removePlayer, startGame, updatePoints, roulette, etc.)
 
   private generateRoomId(): string {
-    return Math.random().toString(36).substring(2, 8);
+    return Math.random().toString(36).substring(2, 8).toUpperCase();
   }
 } 
