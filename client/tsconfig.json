@@ -23,7 +23,15 @@
       {
         "name": "next"
       }
-    ]
+    ],
+    "target": "ES2017",
+    "baseUrl": "./src",
+    "paths": {
+      "@components/*": ["components/*"],
+      "@hooks/*": ["hooks/*"],
+      "@types/*": ["../../types/*"],
+      "@utils/*": ["utils/*"]
+    }
   },
   "include": [
     "src",
