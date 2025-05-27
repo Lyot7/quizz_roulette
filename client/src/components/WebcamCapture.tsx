@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
+import { Button } from './Button';
 
 interface WebcamCaptureProps {
   onCapture: (dataUrl: string) => void;
@@ -11,19 +12,30 @@ export const WebcamCapture: React.FC<WebcamCaptureProps> = ({ onCapture, onSkip 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [captured, setCaptured] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
 
   const startWebcam = async () => {
     setError(null);
+    setVideoReady(false);
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
       setStream(mediaStream);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-        videoRef.current.play();
-      }
     } catch (err) {
       setError("Impossible d'accéder à la webcam");
     }
+  };
+
+  // Attach stream to video element when stream changes
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+      videoRef.current.play();
+    }
+  }, [stream]);
+
+  // Detect when video is ready
+  const handleCanPlay = () => {
+    setVideoReady(true);
   };
 
   const capturePhoto = () => {
@@ -38,7 +50,6 @@ export const WebcamCapture: React.FC<WebcamCaptureProps> = ({ onCapture, onSkip 
       const dataUrl = canvas.toDataURL('image/png');
       setCaptured(dataUrl);
       onCapture(dataUrl);
-      stopWebcam();
     }
   };
 
@@ -61,23 +72,36 @@ export const WebcamCapture: React.FC<WebcamCaptureProps> = ({ onCapture, onSkip 
         <Button type="button" onClick={startWebcam} className="w-full">Prendre une photo</Button>
       )}
       {error && <div className="text-red-500 text-sm">{error}</div>}
-      {stream && !captured && (
+      {stream && (
         <div className="flex flex-col items-center gap-2">
-          <video ref={videoRef} className="rounded-lg w-40 h-40 object-cover bg-black" autoPlay playsInline />
-          <Button type="button" onClick={capturePhoto} className="w-full mt-2">Capturer</Button>
-          <Button type="button" onClick={reset} className="w-full mt-1">Annuler</Button>
+          <video
+            ref={videoRef}
+            className="rounded-lg w-40 h-40 object-cover bg-gray-200 border border-gray-400"
+            autoPlay
+            playsInline
+            muted
+            onCanPlay={handleCanPlay}
+          />
+          {!videoReady && (
+            <div className="text-xs text-gray-500">Autorisez l'accès à la caméra et vérifiez qu'elle n'est pas utilisée ailleurs.</div>
+          )}
+          {captured && (
+            <img src={captured} alt="Aperçu" className="w-20 h-20 rounded-full object-cover mx-auto mt-2" />
+          )}
+          {!captured ? (
+            <div className="flex flex-row gap-2 w-full mt-2">
+              <Button type="button" onClick={capturePhoto} className="w-full">Capturer</Button>
+              <Button type="button" onClick={reset} className="w-full">Annuler</Button>
+            </div>
+          ) : (
+            <div className={`flex ${onSkip ? 'flex-row gap-2' : 'flex-col gap-2'} w-full mt-2`}>
+              <Button type="button" onClick={reset} className="w-full">Refaire la photo</Button>
+              {onSkip && <Button type="button" onClick={onSkip} className="w-full">Utiliser sans photo</Button>}
+            </div>
+          )}
         </div>
       )}
       <canvas ref={canvasRef} style={{ display: 'none' }} />
-      {captured && (
-        <div className="flex flex-col items-center gap-2">
-          <img src={captured} alt="Aperçu" className="w-20 h-20 rounded-full object-cover mx-auto mt-2" />
-          <Button type="button" onClick={reset} className="w-full mt-2">Refaire la photo</Button>
-          {onSkip && <Button type="button" onClick={onSkip} className="w-full mt-1">Utiliser sans photo</Button>}
-        </div>
-      )}
     </div>
   );
-};
-
-import { Button } from './Button'; 
+}; 
