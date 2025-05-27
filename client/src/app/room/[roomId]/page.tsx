@@ -26,6 +26,7 @@ export default function RoomPage() {
     socket.emit('get_players', roomId);
     const handleUpdate = (data: any) => setRoom(data);
     const handleQuestion = (data: { question: Question; index: number; total: number }) => {
+      console.log('[RoomPage] Received question', data);
       setCurrentQuestion(data);
       setAnswered(false);
       setLastResult(null);
@@ -72,7 +73,10 @@ export default function RoomPage() {
             {isMJ ? (
               <button
                 className="px-6 py-3 rounded bg-green-600 text-white font-bold shadow hover:bg-green-700 transition"
-                onClick={() => socket && socket.emit && socket.emit('start_game', room.id)}
+                onClick={() => {
+                  console.log('[MJ] Emitting start_game', room.id, socket);
+                  socket && socket.emit && socket.emit('start_game', room.id);
+                }}
               >
                 Démarrer la partie
               </button>

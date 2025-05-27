@@ -73,8 +73,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     });
 
     socket.on('start_game', (roomId: string) => {
+      console.log('[Server] start_game received for room', roomId, 'by', socket.id);
       const room = roomService.getRoom(roomId);
-      if (!room) return;
+      if (!room) {
+        console.log('[Server] No room found for', roomId);
+        return;
+      }
       room.started = true;
       room.currentQuestionIndex = 0;
       // Mélange les questions et réponses côté serveur pour tous
@@ -84,6 +88,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         answers: shuffle(q.answers)
       }));
       (room as any).questions = shuffledQuestions;
+      console.log('[Server] Emitting question to room', roomId);
       io.to(roomId).emit('question', {
         question: shuffledQuestions[0],
         index: 0,
