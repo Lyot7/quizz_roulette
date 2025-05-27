@@ -1,0 +1,22 @@
+[
+  {
+    "question": "Quelle est la capitale de la France ?",
+    "answers": [
+      { "text": "Paris", "correct": true },
+      { "text": "Lyon", "correct": false },
+      { "text": "Marseille", "correct": false },
+      { "text": "Toulouse", "correct": false }
+    ],
+    "type": "single"
+  },
+  {
+    "question": "Quels sont des langages de programmation ?",
+    "answers": [
+      { "text": "Python", "correct": true },
+      { "text": "HTML", "correct": false },
+      { "text": "JavaScript", "correct": true },
+      { "text": "CSS", "correct": false }
+    ],
+    "type": "multiple"
+  }
+] 
