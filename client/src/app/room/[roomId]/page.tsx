@@ -32,6 +32,7 @@ export default function RoomPage() {
       setLastResult(null);
       setRouletteResult(null);
       setGameOver(null);
+      setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
     const handleGameOver = (data: { reason: string; winner?: Player }) => {
       setGameOver(data);
