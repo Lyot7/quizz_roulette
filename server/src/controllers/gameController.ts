@@ -93,6 +93,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       } else {
         player.points -= 1; // TODO: roulette russe ou choix
       }
+      // Ajoute l'ID du joueur à answersGiven
+      if (!room.answersGiven) room.answersGiven = [];
+      if (!room.answersGiven.includes(player.id)) {
+        room.answersGiven.push(player.id);
+      }
       // Vérifie élimination
       if (player.points <= 0) {
         player.status = 'eliminated';
@@ -100,14 +105,18 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', room.players);
         return;
       }
-      // Passe à la question suivante si tous ont répondu (simplifié)
-      room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
-      if (room.currentQuestionIndex < questions.length) {
-        io.to(roomId).emit('question', {
-          question: questions[room.currentQuestionIndex],
-          index: room.currentQuestionIndex,
-          total: questions.length
-        });
+      // Si tous les joueurs actifs ont répondu, passe à la question suivante
+      const activePlayers = room.players.filter(p => p.status === 'active');
+      if (room.answersGiven.length >= activePlayers.length) {
+        room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
+        room.answersGiven = [];
+        if (room.currentQuestionIndex < questions.length) {
+          io.to(roomId).emit('question', {
+            question: questions[room.currentQuestionIndex],
+            index: room.currentQuestionIndex,
+            total: questions.length
+          });
+        }
       }
       callback({ correct: isCorrect, points: player.points, nextQuestion: questions[room.currentQuestionIndex] });
       io.to(roomId).emit('players_update', room.players);

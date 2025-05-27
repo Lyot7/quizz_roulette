@@ -15,6 +15,10 @@ export interface Room {
   masterId: string;
   currentQuestionIndex: number;
   started: boolean;
+  /**
+   * IDs des joueurs ayant répondu à la question courante
+   */
+  answersGiven?: string[];
 }
 
 export interface GameState {

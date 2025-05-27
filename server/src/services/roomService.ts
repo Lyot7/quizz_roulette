@@ -11,6 +11,7 @@ export class RoomService {
       masterId,
       currentQuestionIndex: 0,
       started: false,
+      answersGiven: [],
     };
     this.rooms.set(room.id, room);
     return room;
