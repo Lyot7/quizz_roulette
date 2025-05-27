@@ -58,9 +58,6 @@ export default function JoinGame() {
           />
           <label className="font-medium text-neutral-700 mt-4">Photo de profil (optionnel)</label>
           <WebcamCapture onCapture={setPhoto} onSkip={() => setPhoto(null)} />
-          {photo && (
-            <img src={photo} alt="Aperçu" className="w-20 h-20 rounded-full object-cover mx-auto mt-2" />
-          )}
           <Button className="mt-6 w-full" onClick={handleJoinRoom} loading={loading} disabled={!pseudo || !roomId}>
             Rejoindre la partie
           </Button>

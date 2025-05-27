@@ -50,20 +50,18 @@ export const WebcamCapture: React.FC<WebcamCaptureProps> = ({ onCapture, onSkip 
       const dataUrl = canvas.toDataURL('image/png');
       setCaptured(dataUrl);
       onCapture(dataUrl);
-    }
-  };
-
-  const stopWebcam = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
+      // Stop the webcam after capturing
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        setStream(null);
+      }
     }
   };
 
   const reset = () => {
     setCaptured(null);
     setError(null);
-    stopWebcam();
+    startWebcam(); // Restart webcam only when user wants to retake the photo
   };
 
   return (
@@ -85,20 +83,19 @@ export const WebcamCapture: React.FC<WebcamCaptureProps> = ({ onCapture, onSkip 
           {!videoReady && (
             <div className="text-xs text-gray-500">Autorisez l'accès à la caméra et vérifiez qu'elle n'est pas utilisée ailleurs.</div>
           )}
-          {captured && (
-            <img src={captured} alt="Aperçu" className="w-20 h-20 rounded-full object-cover mx-auto mt-2" />
-          )}
-          {!captured ? (
-            <div className="flex flex-row gap-2 w-full mt-2">
-              <Button type="button" onClick={capturePhoto} className="w-full">Capturer</Button>
-              <Button type="button" onClick={reset} className="w-full">Annuler</Button>
-            </div>
-          ) : (
-            <div className={`flex ${onSkip ? 'flex-row gap-2' : 'flex-col gap-2'} w-full mt-2`}>
-              <Button type="button" onClick={reset} className="w-full">Refaire la photo</Button>
-              {onSkip && <Button type="button" onClick={onSkip} className="w-full">Utiliser sans photo</Button>}
-            </div>
-          )}
+          <div className="flex flex-row gap-2 w-full mt-2">
+            <Button type="button" onClick={capturePhoto} className="w-full">Capturer</Button>
+            <Button type="button" onClick={() => { setCaptured(null); setError(null); if (stream) { stream.getTracks().forEach(track => track.stop()); setStream(null); } }} className="w-full">Annuler</Button>
+          </div>
+        </div>
+      )}
+      {!stream && captured && (
+        <div className="flex flex-col items-center gap-2">
+          <img src={captured} alt="Aperçu" className="w-20 h-20 rounded-full object-cover mx-auto mt-2" />
+          <div className={`flex ${onSkip ? 'flex-row gap-2' : 'flex-col gap-2'} w-full mt-2`}>
+            <Button type="button" onClick={reset} className="w-full">Refaire la photo</Button>
+            {onSkip && <Button type="button" onClick={onSkip} className="w-full">Utiliser sans photo</Button>}
+          </div>
         </div>
       )}
       <canvas ref={canvasRef} style={{ display: 'none' }} />
