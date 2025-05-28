@@ -53,7 +53,7 @@ export default function RoomPage() {
     const handleRoundResults = (data: { results: PlayerRoundResult[] }) => {
       setPhase('results');
       setRoundResults(data.results);
-      setCurrentResultIndex(0);
+      setCurrentResultIndex(-1);
     };
     socket.on('players_update', handleUpdate);
     socket.on('question', handleQuestion);
@@ -101,34 +101,36 @@ export default function RoomPage() {
     };
   }, [currentQuestion, answered]);
 
-  // Animation d'affichage des résultats de round
+  // Timeout initial de 2s avant le reveal du premier résultat
   useEffect(() => {
-    if (phase === 'results' && roundResults.length > 0) {
-      setCurrentResultIndex(-1); // rien d'affiché pendant le délai
-      let interval: NodeJS.Timeout | undefined = undefined;
+    if (phase === 'results' && roundResults.length > 0 && currentResultIndex === -1) {
       const timeout = setTimeout(() => {
-        setCurrentResultIndex(0); // affiche le premier résultat après 2s
-        interval = setInterval(() => {
-          setCurrentResultIndex(i => {
-            if (i < roundResults.length - 1) return i + 1;
-            if (interval) clearInterval(interval);
-            // Après la dernière animation, attendre 3s puis passer à la prochaine question
-            setTimeout(() => {
-              setPhase('question');
-              setRoundResults([]);
-              setCurrentResultIndex(0);
-              // Ici, on attend l'event 'question' du serveur pour la prochaine question
-            }, 3000);
-            return i;
-          });
-        }, 1500);
+        setCurrentResultIndex(0);
       }, 2000);
-      return () => {
-        clearTimeout(timeout);
-        if (interval) clearInterval(interval);
-      };
+      return () => clearTimeout(timeout);
     }
-  }, [phase, roundResults]);
+  }, [phase, roundResults, currentResultIndex]);
+
+  // Animation d'incrémentation des résultats (après le timeout initial)
+  useEffect(() => {
+    if (phase === 'results' && roundResults.length > 0 && currentResultIndex >= 0) {
+      if (currentResultIndex < roundResults.length - 1) {
+        const interval = setInterval(() => {
+          setCurrentResultIndex(i => i + 1);
+        }, 1500);
+        return () => clearInterval(interval);
+      } else {
+        // Après la dernière animation, attendre 3s puis passer à la prochaine question
+        const timeout = setTimeout(() => {
+          setPhase('question');
+          setRoundResults([]);
+          setCurrentResultIndex(0);
+          // Ici, on attend l'event 'question' du serveur pour la prochaine question
+        }, 3000);
+        return () => clearTimeout(timeout);
+      }
+    }
+  }, [phase, roundResults, currentResultIndex]);
 
   if (!room) {
     return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
@@ -235,7 +237,7 @@ export default function RoomPage() {
                   key={result.id}
                   className={[
                     'flex flex-col items-center rounded-lg shadow p-4 relative transition-all duration-500',
-                    // Reveal : scale et bordure colorée selon le résultat
+                    // Animation de reveal (scale + bordure colorée) UNIQUEMENT sur la card en cours de reveal
                     idx === currentResultIndex
                       ? (
                         result.eliminated ? 'scale-110 border-4 border-gray-400' :
@@ -247,17 +249,19 @@ export default function RoomPage() {
                       )
                       : '',
                     // Affichage neutre tant que pas révélé
-                    idx > currentResultIndex ? 'bg-white' :
-                    // État éliminé : carte grisée AU REVEAL SEULEMENT
-                    (result.eliminated) ? 'bg-gray-200 text-gray-400' :
-                    // Cible révélée
-                    (result.isTarget) ? 'bg-red-500 text-white' :
-                    // Bonne réponse révélée
-                    (result.correct) ? 'bg-green-200' :
-                    // Mauvaise réponse révélée (perte de points)
-                    (!result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
-                    // Roulette sans perte de points (ni cible)
-                    (!result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
+                    (currentResultIndex === -1 || idx > currentResultIndex) ? 'bg-white' :
+                    // Cards déjà révélées (idx < currentResultIndex) : couleur de fond/texte selon le résultat, PAS de scale/bordure
+                    (idx < currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
+                    (idx < currentResultIndex && result.isTarget) ? 'bg-red-500 text-white' :
+                    (idx < currentResultIndex && result.correct) ? 'bg-green-200' :
+                    (idx < currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
+                    (idx < currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
+                    // Card en cours de reveal (idx === currentResultIndex) : couleur de fond/texte selon le résultat
+                    (idx === currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
+                    (idx === currentResultIndex && result.isTarget) ? 'bg-red-500 text-white' :
+                    (idx === currentResultIndex && result.correct) ? 'bg-green-200' :
+                    (idx === currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
+                    (idx === currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
                     // Par défaut
                     'bg-white'
                   ].join(' ')}
@@ -270,14 +274,14 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && idx === currentResultIndex && (
+                    {result.isTarget && (currentResultIndex === -1 || idx <= currentResultIndex) && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
                     )}
                   </div>
-                  <span className={`font-semibold text-lg text-center truncate w-full ${idx > currentResultIndex ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-800')}`}>{result.name}</span>
-                  {idx <= currentResultIndex ? (
+                  <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || idx > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-800')}`}>{result.name}</span>
+                  {currentResultIndex !== -1 && idx <= currentResultIndex ? (
                     <>
                       <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : result.isTarget ? 'text-white font-bold' : 'text-gray-700'}`}>
                         {result.correct
