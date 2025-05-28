@@ -235,7 +235,17 @@ export default function RoomPage() {
                   key={result.id}
                   className={[
                     'flex flex-col items-center rounded-lg shadow p-4 relative transition-all duration-500',
-                    idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : '',
+                    // Reveal : scale et bordure colorée selon le résultat
+                    idx === currentResultIndex
+                      ? (
+                        result.eliminated ? 'scale-110 border-4 border-gray-400' :
+                        result.isTarget ? 'scale-110 border-4 border-red-700' :
+                        result.correct ? 'scale-110 border-4 border-green-700' :
+                        (!result.correct && result.pointsAfter < result.pointsBefore) ? 'scale-110 border-4 border-red-700' :
+                        (!result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'scale-110 border-4 border-gray-400' :
+                        'scale-110 border-4 border-gray-300'
+                      )
+                      : '',
                     // Affichage neutre tant que pas révélé
                     idx > currentResultIndex ? 'bg-white' :
                     // État éliminé : carte grisée AU REVEAL SEULEMENT
@@ -260,7 +270,7 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && idx <= currentResultIndex && (
+                    {result.isTarget && idx === currentResultIndex && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
@@ -288,7 +298,7 @@ export default function RoomPage() {
             </div>
           </div>
         )}
-        {gameOver && (
+        {gameOver && phase !== 'results' && (
           <div className="mt-8 p-6 bg-white rounded-lg shadow text-center flex flex-col items-center gap-4">
             <div className="text-2xl font-bold text-neutral-900 mb-2">Fin de la partie</div>
             {gameOver.winner ? (
