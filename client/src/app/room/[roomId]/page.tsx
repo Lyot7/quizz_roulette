@@ -253,7 +253,7 @@ export default function RoomPage() {
                       <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
                     </>
                   ) : (
-                    <span className="text-neutral-400 text-base mt-1">…</span>
+                    <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
                   )}
                 </div>
               ))}
