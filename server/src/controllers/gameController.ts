@@ -89,12 +89,19 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       }));
       (room as any).questions = shuffledQuestions;
       console.log('[Server] Emitting question to room', roomId);
-      io.to(roomId).emit('question', {
-        question: shuffledQuestions[0],
-        index: 0,
-        total: shuffledQuestions.length
-      });
+      emitQuestion(room, room.currentQuestionIndex);
     });
+
+    // Au début de chaque question, stocke la liste des joueurs actifs
+    function emitQuestion(room: any, questionIndex: number) {
+      const questions = (room as any).questions as Question[];
+      (room as any).activePlayersAtRoundStart = room.players.filter((p: any) => p.status === 'active').map((p: any) => p.id);
+      io.to(room.id).emit('question', {
+        question: questions[questionIndex],
+        index: questionIndex,
+        total: questions.length
+      });
+    }
 
     /**
      * Handler pour la réponse à une question
@@ -138,9 +145,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       // Vérifie élimination (ne plus envoyer game_over ici)
       checkElimination(player, room, io, roomId, callback, isCorrect, undefined, true);
       // Si tous les joueurs actifs ont répondu, ENVOIE LES RESULTATS DE ROUND
-      const activePlayers = room.players.filter(p => p.status === 'active');
+      (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: any) => p.status === 'active').map((p: any) => p.id);
       room.answersGiven = room.answersGiven || [];
-      if ((room.answersGiven as string[]).length >= activePlayers.length) {
+      if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
         // Construction des résultats de round
         const results: PlayerRoundResult[] = room.players.map(p => ({
           id: p.id,
@@ -160,6 +167,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
           room.answersGiven = [];
+          (room as any).activePlayersAtRoundStart = undefined;
           // Fin de partie : plus de questions
           if (room.currentQuestionIndex >= questions.length) {
             // Cherche le gagnant (dernier joueur actif)
@@ -178,11 +186,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             return;
           }
           // Sinon, prochaine question
-          io.to(roomId).emit('question', {
-            question: questions[room.currentQuestionIndex],
-            index: room.currentQuestionIndex,
-            total: questions.length
-          });
+          emitQuestion(room, room.currentQuestionIndex);
         }, 2000);
       }
       callback({ correct: isCorrect, points: player.points, nextQuestion: questions[room.currentQuestionIndex] });
@@ -288,9 +292,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         });
       }
       // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point OU shoot)
-      const activePlayers = room.players.filter(p => p.status === 'active');
+      (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: any) => p.status === 'active').map((p: any) => p.id);
       room.answersGiven = room.answersGiven || [];
-      if ((room.answersGiven as string[]).length >= activePlayers.length) {
+      if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
         // Construction des résultats de round
         const results: PlayerRoundResult[] = room.players.map(p => ({
           id: p.id,
@@ -310,6 +314,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
           room.answersGiven = [];
+          (room as any).activePlayersAtRoundStart = undefined;
           // Fin de partie : plus de questions
           const questions = (room as any).questions as Question[];
           if (room.currentQuestionIndex >= questions.length) {
@@ -329,11 +334,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             return;
           }
           // Sinon, prochaine question
-          io.to(roomId).emit('question', {
-            question: questions[room.currentQuestionIndex],
-            index: room.currentQuestionIndex,
-            total: questions.length
-          });
+          emitQuestion(room, room.currentQuestionIndex);
         }, 2000);
       }
     });
