@@ -125,6 +125,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const isCorrect = correctIndexes.length === answerIndexes.length && correctIndexes.every(idx => answerIndexes.includes(idx));
       const pointsBefore = player.points;
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
+      (player as any)._lastCorrect = isCorrect;
       if (isCorrect) {
         player.points += 1;
       } else {
@@ -147,14 +148,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           photoUrl: p.photoUrl,
           pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
           pointsAfter: p.points,
-          correct: (room.answersGiven as string[]).includes(p.id),
+          correct: !!(p as any)._lastCorrect,
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
-        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; });
+        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
@@ -211,6 +212,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       if (choice === 'lose1') {
         player.points -= 1;
         (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
+        (player as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
         checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
@@ -244,6 +246,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             break;
         }
         (player as any)['_rouletteResult'] = rouletteResult;
+        (player as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
         checkElimination(player, room, io, roomId, callback, false, rouletteResult);
         callback({ points: player.points });
@@ -265,14 +268,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           photoUrl: p.photoUrl,
           pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
           pointsAfter: p.points,
-          correct: (room.answersGiven as string[]).includes(p.id),
+          correct: !!(p as any)._lastCorrect,
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
-        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; });
+        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;

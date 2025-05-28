@@ -230,7 +230,7 @@ export default function RoomPage() {
           <div className="w-full flex flex-col items-center gap-6 mt-8">
             <h2 className="text-2xl font-bold text-neutral-800 mb-4">Résultats du round</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
-              {currentResultIndex >= 0 && roundResults.slice(0, currentResultIndex + 1).map((result, idx) => (
+              {roundResults.map((result, idx) => (
                 <div key={result.id} className={`flex flex-col items-center bg-white rounded-lg shadow p-4 relative transition-all duration-500 ${idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : ''}`}>
                   <div className="relative">
                     {result.photoUrl ? (
@@ -240,16 +240,21 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && (
+                    {result.isTarget && idx <= currentResultIndex && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
                     )}
                   </div>
                   <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{result.name}</span>
-                  <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : 'text-red-500'}`}>{result.correct ? 'Bonne réponse' : 'Mauvaise réponse'}</span>
-                  <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
-                  
+                  {idx <= currentResultIndex ? (
+                    <>
+                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : 'text-red-500'}`}>{result.correct ? 'Bonne réponse' : 'Mauvaise réponse'}</span>
+                      <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
+                    </>
+                  ) : (
+                    <span className="text-neutral-400 text-base mt-1">…</span>
+                  )}
                 </div>
               ))}
             </div>
