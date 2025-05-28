@@ -109,16 +109,16 @@ export default function RoomPage() {
         setCurrentResultIndex(i => {
           if (i < roundResults.length - 1) return i + 1;
           clearInterval(interval);
-          // Après la dernière animation, attendre puis passer à la prochaine question
+          // Après la dernière animation, attendre 3s puis passer à la prochaine question
           setTimeout(() => {
             setPhase('question');
             setRoundResults([]);
             setCurrentResultIndex(0);
             // Ici, on attend l'event 'question' du serveur pour la prochaine question
-          }, 1000);
+          }, 3000);
           return i;
         });
-      }, 1000);
+      }, 1500);
       return () => clearInterval(interval);
     }
   }, [phase, roundResults]);
@@ -182,9 +182,6 @@ export default function RoomPage() {
             {lastResult && (
               <div className={`mt-4 text-center text-lg font-bold ${lastResult.correct ? 'text-green-600' : 'text-red-500'}`}>
                 {lastResult.correct ? 'Bonne réponse !' : 'Mauvaise réponse.'}
-                {typeof lastResult.points === 'number' && (
-                  <span className="block text-neutral-700 font-normal text-base mt-1">Points : {lastResult.points}</span>
-                )}
                 {lastResult.error && (
                   <span className="block text-red-400 text-sm mt-1">{lastResult.error}</span>
                 )}
