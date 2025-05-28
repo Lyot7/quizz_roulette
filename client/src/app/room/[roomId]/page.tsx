@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useSocket } from '@hooks/useSocket';
 import { useParams, useRouter } from 'next/navigation';
-import type { Player } from '@types/game';
-import type { Question } from '../../../../types/quiz';
+// @ts-ignore
+import type { Player } from '@/types/game';
+// @ts-ignore
+import type { Question } from '@/types/quiz';
 import { QuestionComponent } from '@components/Question';
 import { Button } from '@components/Button';
+import { FaCrosshairs } from 'react-icons/fa';
 
 export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -15,10 +18,12 @@ export default function RoomPage() {
   const [myId, setMyId] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<{ question: Question; index: number; total: number } | null>(null);
   const [answered, setAnswered] = useState(false);
-  const [lastResult, setLastResult] = useState<{ correct: boolean; points: number; error?: string } | null>(null);
+  const [lastResult, setLastResult] = useState<{ correct: boolean; points: number; error?: string; rouletteChoiceNeeded?: boolean } | null>(null);
   const [rouletteResult, setRouletteResult] = useState<string | null>(null);
   const [gameOver, setGameOver] = useState<{ reason: string; winner?: Player } | null>(null);
   const [roomClosed, setRoomClosed] = useState(false);
+  const [timer, setTimer] = useState(20000); // en ms
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
@@ -54,6 +59,38 @@ export default function RoomPage() {
     };
   }, [socket, roomId]);
 
+  // Gère le timer à chaque nouvelle question
+  useEffect(() => {
+    if (!currentQuestion || answered) {
+      setTimer(20000);
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
+    setTimer(20000);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimer(prev => {
+        if (prev <= 50) {
+          clearInterval(timerRef.current!);
+          // Si le joueur n'a pas répondu, on simule une mauvaise réponse
+          if (!answered) {
+            setAnswered(true);
+            if (socket && socket.emit && room) {
+              socket.emit('answer_question', room.id, [], (result: { correct: boolean; points: number; error?: string }) => {
+                setLastResult(result);
+              });
+            }
+          }
+          return 0;
+        }
+        return prev - 50;
+      });
+    }, 50);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [currentQuestion, answered]);
+
   if (!room) {
     return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
   }
@@ -88,6 +125,13 @@ export default function RoomPage() {
         )}
         {room.started && currentQuestion && (
           <>
+            {/* Barre de progression du timer (fluide) */}
+            <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden mb-4">
+              <div
+                className="h-full bg-green-500 transition-all duration-50"
+                style={{ width: `${(timer / 20000) * 100}%` }}
+              />
+            </div>
             <QuestionComponent
               question={currentQuestion.question}
               index={currentQuestion.index}
@@ -95,6 +139,7 @@ export default function RoomPage() {
               onSubmit={selected => {
                 if (!socket || !socket.emit) return;
                 setAnswered(true);
+                if (timerRef.current) clearInterval(timerRef.current);
                 socket.emit('answer_question', room.id, selected, (result: { correct: boolean; points: number; error?: string }) => {
                   setLastResult(result);
                 });
@@ -155,14 +200,21 @@ export default function RoomPage() {
         )}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
           {room.players.map((player) => (
-            <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4">
-              {player.photoUrl ? (
-                <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
-              ) : (
-                <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
-                  <span>{player.name[0]?.toUpperCase() || '?'}</span>
-                </div>
-              )}
+            <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
+              <div className="relative">
+                {player.photoUrl ? (
+                  <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+                ) : (
+                  <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
+                    <span>{player.name[0]?.toUpperCase() || '?'}</span>
+                  </div>
+                )}
+                {player.isTarget && (
+                  <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                    <FaCrosshairs />
+                  </span>
+                )}
+              </div>
               <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
               <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
             </div>
