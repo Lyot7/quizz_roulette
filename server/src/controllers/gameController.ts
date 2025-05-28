@@ -212,7 +212,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         player.points -= 1;
         (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
         room.answersGiven.push(player.id);
-        if (checkElimination(player, room, io, roomId, callback)) return;
+        checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players,
@@ -220,40 +220,89 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           started: room.started,
           id: room.id,
         });
-        return;
+      } else if (choice === 'roulette') {
+        // Roulette russe : rien, -2, -8, ou devenir la cible
+        const outcomes = ['nothing', '-2', '-8', 'target'] as const;
+        const result = outcomes[Math.floor(Math.random() * outcomes.length)];
+        let rouletteResult = '';
+        switch (result) {
+          case 'nothing':
+            rouletteResult = 'Rien ne se passe.';
+            break;
+          case '-2':
+            player.points -= 2;
+            rouletteResult = 'Tu perds 2 points !';
+            break;
+          case '-8':
+            player.points -= 8;
+            rouletteResult = 'Tu perds 8 points !';
+            break;
+          case 'target':
+            room.players.forEach(p => { if (p.id !== player.id) p.isTarget = false; });
+            player.isTarget = true;
+            rouletteResult = 'Tu deviens la cible !';
+            break;
+        }
+        (player as any)['_rouletteResult'] = rouletteResult;
+        room.answersGiven.push(player.id);
+        checkElimination(player, room, io, roomId, callback, false, rouletteResult);
+        callback({ points: player.points });
+        io.to(roomId).emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
       }
-      // Roulette russe : rien, -2, -8, ou devenir la cible
-      const outcomes = ['nothing', '-2', '-8', 'target'] as const;
-      const result = outcomes[Math.floor(Math.random() * outcomes.length)];
-      let rouletteResult = '';
-      switch (result) {
-        case 'nothing':
-          rouletteResult = 'Rien ne se passe.';
-          break;
-        case '-2':
-          player.points -= 2;
-          rouletteResult = 'Tu perds 2 points !';
-          break;
-        case '-8':
-          player.points -= 8;
-          rouletteResult = 'Tu perds 8 points !';
-          break;
-        case 'target':
-          room.players.forEach(p => { if (p.id !== player.id) p.isTarget = false; });
-          player.isTarget = true;
-          rouletteResult = 'Tu deviens la cible !';
-          break;
+      // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point)
+      const activePlayers = room.players.filter(p => p.status === 'active');
+      room.answersGiven = room.answersGiven || [];
+      if ((room.answersGiven as string[]).length >= activePlayers.length) {
+        // Construction des résultats de round
+        const results: PlayerRoundResult[] = room.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          photoUrl: p.photoUrl,
+          pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
+          pointsAfter: p.points,
+          correct: (room.answersGiven as string[]).includes(p.id),
+          eliminated: p.status === 'eliminated',
+          rouletteResult: (p as any)['_rouletteResult'],
+          isTarget: p.isTarget,
+        }));
+        io.to(roomId).emit('round_results', { results });
+        // Nettoyage des champs temporaires
+        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; });
+        // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
+        setTimeout(() => {
+          room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
+          room.answersGiven = [];
+          // Fin de partie : plus de questions
+          const questions = (room as any).questions as Question[];
+          if (room.currentQuestionIndex >= questions.length) {
+            // Cherche le gagnant (dernier joueur actif)
+            const stillActive = room.players.filter(p => p.status === 'active');
+            if (stillActive.length === 1) {
+              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            } else {
+              io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
+            }
+            return;
+          }
+          // Fin de partie : un seul joueur actif (après reveal)
+          const stillActive = room.players.filter(p => p.status === 'active');
+          if (stillActive.length === 1) {
+            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            return;
+          }
+          // Sinon, prochaine question
+          io.to(roomId).emit('question', {
+            question: questions[room.currentQuestionIndex],
+            index: room.currentQuestionIndex,
+            total: questions.length
+          });
+        }, 2000);
       }
-      (player as any)['_rouletteResult'] = rouletteResult;
-      room.answersGiven.push(player.id);
-      if (checkElimination(player, room, io, roomId, callback, false, rouletteResult)) return;
-      callback({ points: player.points });
-      io.to(roomId).emit('players_update', {
-        players: room.players,
-        masterId: room.masterId,
-        started: room.started,
-        id: room.id,
-      });
     });
 
     /**

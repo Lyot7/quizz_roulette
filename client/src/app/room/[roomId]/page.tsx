@@ -104,22 +104,29 @@ export default function RoomPage() {
   // Animation d'affichage des résultats de round
   useEffect(() => {
     if (phase === 'results' && roundResults.length > 0) {
-      setCurrentResultIndex(0);
-      const interval = setInterval(() => {
-        setCurrentResultIndex(i => {
-          if (i < roundResults.length - 1) return i + 1;
-          clearInterval(interval);
-          // Après la dernière animation, attendre 3s puis passer à la prochaine question
-          setTimeout(() => {
-            setPhase('question');
-            setRoundResults([]);
-            setCurrentResultIndex(0);
-            // Ici, on attend l'event 'question' du serveur pour la prochaine question
-          }, 3000);
-          return i;
-        });
-      }, 1500);
-      return () => clearInterval(interval);
+      setCurrentResultIndex(-1); // rien d'affiché pendant le délai
+      let interval: NodeJS.Timeout | undefined = undefined;
+      const timeout = setTimeout(() => {
+        setCurrentResultIndex(0); // affiche le premier résultat après 2s
+        interval = setInterval(() => {
+          setCurrentResultIndex(i => {
+            if (i < roundResults.length - 1) return i + 1;
+            if (interval) clearInterval(interval);
+            // Après la dernière animation, attendre 3s puis passer à la prochaine question
+            setTimeout(() => {
+              setPhase('question');
+              setRoundResults([]);
+              setCurrentResultIndex(0);
+              // Ici, on attend l'event 'question' du serveur pour la prochaine question
+            }, 3000);
+            return i;
+          });
+        }, 1500);
+      }, 2000);
+      return () => {
+        clearTimeout(timeout);
+        if (interval) clearInterval(interval);
+      };
     }
   }, [phase, roundResults]);
 
@@ -218,7 +225,7 @@ export default function RoomPage() {
           <div className="w-full flex flex-col items-center gap-6 mt-8">
             <h2 className="text-2xl font-bold text-neutral-800 mb-4">Résultats du round</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
-              {roundResults.slice(0, currentResultIndex + 1).map((result, idx) => (
+              {currentResultIndex >= 0 && roundResults.slice(0, currentResultIndex + 1).map((result, idx) => (
                 <div key={result.id} className={`flex flex-col items-center bg-white rounded-lg shadow p-4 relative transition-all duration-500 ${idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : ''}`}>
                   <div className="relative">
                     {result.photoUrl ? (
@@ -237,9 +244,7 @@ export default function RoomPage() {
                   <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{result.name}</span>
                   <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : 'text-red-500'}`}>{result.correct ? 'Bonne réponse' : 'Mauvaise réponse'}</span>
                   <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
-                  {result.rouletteResult && (
-                    <span className="block text-neutral-700 text-sm mt-1">Et la sentence est irrévocable.</span>
-                  )}
+                  
                 </div>
               ))}
             </div>
