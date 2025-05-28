@@ -164,6 +164,11 @@ export default function RoomPage() {
         )}
         {room.started && phase === 'question' && currentQuestion && (
           <>
+            <div className="mb-2 w-full text-right">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
+                {currentQuestion.question.type === 'multiple' ? 'Choix multiples' : 'Choix unique'}
+              </span>
+            </div>
             {/* Barre de progression du timer (fluide) */}
             <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden mb-4">
               <div
