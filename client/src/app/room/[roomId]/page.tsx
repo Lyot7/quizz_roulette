@@ -213,7 +213,11 @@ export default function RoomPage() {
                       <Button onClick={() => {
                         if (!socket || !socket.emit) return;
                         socket.emit('roulette_choice', room.id, 'roulette', (res: any) => {
-                          setRouletteResult(res.rouletteResult || 'Et la sentence est irrévocable.');
+                          let msg = res.rouletteResult || 'Et la sentence est irrévocable.';
+                          if ((msg.includes('Tu perds 8 points !') || msg.includes('Tu perds 2 points !')) && !msg.includes('Et la sentence est irrévocable')) {
+                            msg += ' Et la sentence est irrévocable.';
+                          }
+                          setRouletteResult(msg);
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
