@@ -199,7 +199,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
      * - Empêche l'appel si le joueur n'est pas concerné
      * - Applique l'effet roulette
      */
-    socket.on('roulette_choice', (roomId: string, choice: 'lose1' | 'roulette', callback: (result: { points: number; eliminated?: boolean; rouletteResult?: string; error?: string; }) => void) => {
+    socket.on('roulette_choice', (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (result: { points: number; eliminated?: boolean; rouletteResult?: string; error?: string; }) => void) => {
       const room = roomService.getRoom(roomId);
       if (!room) return;
       const player = room.players.find(p => p.id === socket.id);
@@ -256,8 +256,38 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           started: room.started,
           id: room.id,
         });
+      } else if (choice === 'shoot') {
+        // Gestion du tir sur la cible
+        const target = room.players.find(p => p.isTarget && p.status === 'active');
+        if (!target) {
+          callback({ points: player.points, error: 'Aucune cible à viser.' });
+          return;
+        }
+        if (target.id === player.id) {
+          callback({ points: player.points, error: 'Tu ne peux pas te tirer dessus toi-même.' });
+          return;
+        }
+        if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
+        target.points -= 1;
+        (player as any)['_rouletteResult'] = `Tu as tiré sur la cible (${target.name}).`;
+        (player as any)._lastCorrect = false;
+        (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
+        (target as any)._lastCorrect = false;
+        room.answersGiven.push(player.id);
+        // Vérifie élimination de la cible
+        const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
+        if (eliminated) {
+          target.isTarget = false;
+        }
+        callback({ points: player.points });
+        io.to(roomId).emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
       }
-      // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point)
+      // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point OU shoot)
       const activePlayers = room.players.filter(p => p.status === 'active');
       room.answersGiven = room.answersGiven || [];
       if ((room.answersGiven as string[]).length >= activePlayers.length) {

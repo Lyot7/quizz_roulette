@@ -202,7 +202,7 @@ export default function RoomPage() {
                 {lastResult.rouletteChoiceNeeded && !rouletteResult && (
                   <div className="mt-4 flex flex-col gap-2 items-center">
                     <div className="text-base text-neutral-700 mb-2">Que veux-tu faire ?</div>
-                    <div className="flex gap-4">
+                    <div className="flex gap-4 flex-wrap justify-center">
                       <Button onClick={() => {
                         if (!socket || !socket.emit) return;
                         socket.emit('roulette_choice', room.id, 'lose1', (res: any) => {
@@ -217,6 +217,18 @@ export default function RoomPage() {
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
+                      {/* Bouton Tirer sur la cible : seulement si une cible a été révélée dans roundResults */}
+                      {(phase as 'results' | 'question' | 'waiting') === 'results' && roundResults.some((r, idx) => r.isTarget && idx <= currentResultIndex) && !room.players.find(p => p.id === myId)?.isTarget && (
+                        <Button onClick={() => {
+                          if (!socket || !socket.emit) return;
+                          socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
+                            setRouletteResult(res.rouletteResult || 'Coup tiré sur la cible.');
+                            setLastResult(r => r ? { ...r, points: res.points } : r);
+                          });
+                        }} className="bg-black hover:bg-gray-800 text-white">
+                          Tirer sur {roundResults.find((r, idx) => r.isTarget && idx <= currentResultIndex)?.name || 'la cible'}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -241,10 +253,9 @@ export default function RoomPage() {
                     idx === currentResultIndex
                       ? (
                         result.eliminated ? 'scale-110 border-4 border-gray-400' :
-                        result.isTarget ? 'scale-110 border-4 border-red-700' :
                         result.correct ? 'scale-110 border-4 border-green-700' :
                         (!result.correct && result.pointsAfter < result.pointsBefore) ? 'scale-110 border-4 border-red-700' :
-                        (!result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'scale-110 border-4 border-gray-400' :
+                        (!result.correct && result.pointsAfter === result.pointsBefore) ? 'scale-110 border-4 border-gray-400' :
                         'scale-110 border-4 border-gray-300'
                       )
                       : '',
@@ -252,16 +263,14 @@ export default function RoomPage() {
                     (currentResultIndex === -1 || idx > currentResultIndex) ? 'bg-white' :
                     // Cards déjà révélées (idx < currentResultIndex) : couleur de fond/texte selon le résultat, PAS de scale/bordure
                     (idx < currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
-                    (idx < currentResultIndex && result.isTarget) ? 'bg-red-500 text-white' :
                     (idx < currentResultIndex && result.correct) ? 'bg-green-200' :
                     (idx < currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
-                    (idx < currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
+                    (idx < currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
                     // Card en cours de reveal (idx === currentResultIndex) : couleur de fond/texte selon le résultat
                     (idx === currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
-                    (idx === currentResultIndex && result.isTarget) ? 'bg-red-500 text-white' :
                     (idx === currentResultIndex && result.correct) ? 'bg-green-200' :
                     (idx === currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
-                    (idx === currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
+                    (idx === currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
                     // Par défaut
                     'bg-white'
                   ].join(' ')}
@@ -274,16 +283,16 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && (currentResultIndex === -1 || idx <= currentResultIndex) && (
+                    {result.isTarget && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
                     )}
                   </div>
-                  <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || idx > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-800')}`}>{result.name}</span>
+                  <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || idx > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : 'text-neutral-800')}`}>{result.name}</span>
                   {currentResultIndex !== -1 && idx <= currentResultIndex ? (
                     <>
-                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : result.isTarget ? 'text-white font-bold' : 'text-gray-700'}`}>
+                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : 'text-gray-700'}`}>
                         {result.correct
                           ? 'Bonne réponse'
                           : result.isTarget
@@ -292,7 +301,18 @@ export default function RoomPage() {
                               ? 'Mauvaise réponse'
                               : 'Roulette : rien ne se passe'}
                       </span>
-                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
+                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
+                      {result.isTarget && idx === currentResultIndex && myId && myId !== result.id && (
+                        <Button onClick={() => {
+                          if (!socket || !socket.emit) return;
+                          socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
+                            setRouletteResult(res.rouletteResult || 'Coup tiré sur la cible.');
+                            setLastResult(r => r ? { ...r, points: res.points } : r);
+                          });
+                        }} className="mt-2 bg-black hover:bg-gray-800 text-white">
+                          Tirer sur {result.name}
+                        </Button>
+                      )}
                     </>
                   ) : (
                     <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
