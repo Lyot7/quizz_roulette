@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { useSocket } from '@hooks/useSocket';
 import { useParams, useRouter } from 'next/navigation';
 // @ts-ignore
@@ -231,7 +231,27 @@ export default function RoomPage() {
             <h2 className="text-2xl font-bold text-neutral-800 mb-4">Résultats du round</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
               {roundResults.map((result, idx) => (
-                <div key={result.id} className={`flex flex-col items-center bg-white rounded-lg shadow p-4 relative transition-all duration-500 ${idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : ''}`}>
+                <div
+                  key={result.id}
+                  className={[
+                    'flex flex-col items-center rounded-lg shadow p-4 relative transition-all duration-500',
+                    idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : '',
+                    // Affichage neutre tant que pas révélé
+                    idx > currentResultIndex ? 'bg-white' :
+                    // État éliminé : carte grisée AU REVEAL SEULEMENT
+                    (result.eliminated) ? 'bg-gray-200 text-gray-400' :
+                    // Cible révélée
+                    (result.isTarget) ? 'bg-red-500 text-white' :
+                    // Bonne réponse révélée
+                    (result.correct) ? 'bg-green-200' :
+                    // Mauvaise réponse révélée (perte de points)
+                    (!result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
+                    // Roulette sans perte de points (ni cible)
+                    (!result.correct && result.pointsAfter === result.pointsBefore && !result.isTarget) ? 'bg-gray-100' :
+                    // Par défaut
+                    'bg-white'
+                  ].join(' ')}
+                >
                   <div className="relative">
                     {result.photoUrl ? (
                       <img src={result.photoUrl} alt={result.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
@@ -246,11 +266,19 @@ export default function RoomPage() {
                       </span>
                     )}
                   </div>
-                  <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{result.name}</span>
+                  <span className={`font-semibold text-lg text-center truncate w-full ${idx > currentResultIndex ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-800')}`}>{result.name}</span>
                   {idx <= currentResultIndex ? (
                     <>
-                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : 'text-red-500'}`}>{result.correct ? 'Bonne réponse' : 'Mauvaise réponse'}</span>
-                      <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
+                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : result.isTarget ? 'text-white font-bold' : 'text-gray-700'}`}>
+                        {result.correct
+                          ? 'Bonne réponse'
+                          : result.isTarget
+                            ? 'Cible !'
+                            : (result.pointsAfter < result.pointsBefore)
+                              ? 'Mauvaise réponse'
+                              : 'Roulette : rien ne se passe'}
+                      </span>
+                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : result.isTarget ? 'text-white' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                     </>
                   ) : (
                     <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
