@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useSocket } from '@hooks/useSocket';
 import { useParams, useRouter } from 'next/navigation';
 // @ts-ignore
-import type { Player } from '@/types/game';
+import type { Player, PlayerRoundResult } from '@/types/game';
 // @ts-ignore
 import type { Question } from '@/types/quiz';
 import { QuestionComponent } from '@components/Question';
@@ -24,6 +24,9 @@ export default function RoomPage() {
   const [roomClosed, setRoomClosed] = useState(false);
   const [timer, setTimer] = useState(20000); // en ms
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [phase, setPhase] = useState<'question' | 'results' | 'waiting'>('question');
+  const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([]);
+  const [currentResultIndex, setCurrentResultIndex] = useState(0);
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
@@ -47,15 +50,22 @@ export default function RoomPage() {
       setRoomClosed(true);
       setTimeout(() => router.push('/'), 3000);
     };
+    const handleRoundResults = (data: { results: PlayerRoundResult[] }) => {
+      setPhase('results');
+      setRoundResults(data.results);
+      setCurrentResultIndex(0);
+    };
     socket.on('players_update', handleUpdate);
     socket.on('question', handleQuestion);
     socket.on('game_over', handleGameOver);
     socket.on('room_closed', handleRoomClosed);
+    socket.on('round_results', handleRoundResults);
     return () => {
       socket.off('players_update', handleUpdate);
       socket.off('question', handleQuestion);
       socket.off('game_over', handleGameOver);
       socket.off('room_closed', handleRoomClosed);
+      socket.off('round_results', handleRoundResults);
     };
   }, [socket, roomId]);
 
@@ -91,6 +101,28 @@ export default function RoomPage() {
     };
   }, [currentQuestion, answered]);
 
+  // Animation d'affichage des résultats de round
+  useEffect(() => {
+    if (phase === 'results' && roundResults.length > 0) {
+      setCurrentResultIndex(0);
+      const interval = setInterval(() => {
+        setCurrentResultIndex(i => {
+          if (i < roundResults.length - 1) return i + 1;
+          clearInterval(interval);
+          // Après la dernière animation, attendre puis passer à la prochaine question
+          setTimeout(() => {
+            setPhase('question');
+            setRoundResults([]);
+            setCurrentResultIndex(0);
+            // Ici, on attend l'event 'question' du serveur pour la prochaine question
+          }, 1000);
+          return i;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [phase, roundResults]);
+
   if (!room) {
     return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
   }
@@ -123,7 +155,7 @@ export default function RoomPage() {
             )}
           </div>
         )}
-        {room.started && currentQuestion && (
+        {room.started && phase === 'question' && currentQuestion && (
           <>
             {/* Barre de progression du timer (fluide) */}
             <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden mb-4">
@@ -142,6 +174,7 @@ export default function RoomPage() {
                 if (timerRef.current) clearInterval(timerRef.current);
                 socket.emit('answer_question', room.id, selected, (result: { correct: boolean; points: number; error?: string }) => {
                   setLastResult(result);
+                  // Ici, on attendra l'event 'round_results' pour passer à la phase résultats
                 });
               }}
               disabled={answered}
@@ -169,7 +202,7 @@ export default function RoomPage() {
                       <Button onClick={() => {
                         if (!socket || !socket.emit) return;
                         socket.emit('roulette_choice', room.id, 'roulette', (res: any) => {
-                          setRouletteResult(res.rouletteResult || 'Effet roulette appliqué.');
+                          setRouletteResult(res.rouletteResult || 'Et la sentence est irrévocable.');
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
@@ -182,6 +215,38 @@ export default function RoomPage() {
               </div>
             )}
           </>
+        )}
+        {/* Animation des résultats de round */}
+        {room.started && phase === 'results' && roundResults.length > 0 && (
+          <div className="w-full flex flex-col items-center gap-6 mt-8">
+            <h2 className="text-2xl font-bold text-neutral-800 mb-4">Résultats du round</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
+              {roundResults.slice(0, currentResultIndex + 1).map((result, idx) => (
+                <div key={result.id} className={`flex flex-col items-center bg-white rounded-lg shadow p-4 relative transition-all duration-500 ${idx === currentResultIndex ? 'scale-110 border-2 border-yellow-400' : ''}`}>
+                  <div className="relative">
+                    {result.photoUrl ? (
+                      <img src={result.photoUrl} alt={result.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+                    ) : (
+                      <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
+                        <span>{result.name[0]?.toUpperCase() || '?'}</span>
+                      </div>
+                    )}
+                    {result.isTarget && (
+                      <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                        <FaCrosshairs />
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{result.name}</span>
+                  <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : 'text-red-500'}`}>{result.correct ? 'Bonne réponse' : 'Mauvaise réponse'}</span>
+                  <span className="text-neutral-600 text-base">Points : {result.pointsAfter} {result.eliminated && <span className="text-red-400">(Éliminé)</span>}</span>
+                  {result.rouletteResult && (
+                    <span className="block text-neutral-700 text-sm mt-1">Et la sentence est irrévocable.</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {gameOver && (
           <div className="mt-8 p-6 bg-white rounded-lg shadow text-center flex flex-col items-center gap-4">
@@ -198,28 +263,31 @@ export default function RoomPage() {
             </div>
           </div>
         )}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
-          {room.players.map((player) => (
-            <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
-              <div className="relative">
-                {player.photoUrl ? (
-                  <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
-                ) : (
-                  <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
-                    <span>{player.name[0]?.toUpperCase() || '?'}</span>
-                  </div>
-                )}
-                {player.isTarget && (
-                  <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
-                    <FaCrosshairs />
-                  </span>
-                )}
+        {/* Liste des joueurs : affichée avant le début OU hors phase question */}
+        {(!room.started || phase !== 'question') && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
+            {room.players.map((player) => (
+              <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
+                <div className="relative">
+                  {player.photoUrl ? (
+                    <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
+                      <span>{player.name[0]?.toUpperCase() || '?'}</span>
+                    </div>
+                  )}
+                  {player.isTarget && (
+                    <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                      <FaCrosshairs />
+                    </span>
+                  )}
+                </div>
+                <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
+                <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
               </div>
-              <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
-              <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );

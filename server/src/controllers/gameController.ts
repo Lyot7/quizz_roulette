@@ -1,7 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import { RoomService } from '../services/roomService';
 // @ts-ignore
-import type { Player } from '@/types/game';
+import type { Player, PlayerRoundResult } from '@/types/game';
 import questions from '../../../questions/questions.json';
 import { Question } from '../../../types/quiz';
 import { shuffle } from '../utils/shuffle';
@@ -123,6 +123,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       // Vérifie la réponse
       const correctIndexes = currentQuestion.answers.map((a, i) => a.correct ? i : -1).filter(i => i !== -1);
       const isCorrect = correctIndexes.length === answerIndexes.length && correctIndexes.every(idx => answerIndexes.includes(idx));
+      const pointsBefore = player.points;
+      if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       if (isCorrect) {
         player.points += 1;
       } else {
@@ -132,27 +134,55 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       }
       // Ajoute l'ID du joueur à answersGiven
       room.answersGiven.push(player.id);
-      // Vérifie élimination
-      if (checkElimination(player, room, io, roomId, callback, isCorrect)) return;
-      // Si tous les joueurs actifs ont répondu, passe à la question suivante
+      // Vérifie élimination (ne plus envoyer game_over ici)
+      checkElimination(player, room, io, roomId, callback, isCorrect, undefined, true);
+      // Si tous les joueurs actifs ont répondu, ENVOIE LES RESULTATS DE ROUND
       const activePlayers = room.players.filter(p => p.status === 'active');
-      if (room.answersGiven.length >= activePlayers.length) {
-        room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
-        room.answersGiven = [];
-        if (room.currentQuestionIndex < questions.length) {
+      room.answersGiven = room.answersGiven || [];
+      if ((room.answersGiven as string[]).length >= activePlayers.length) {
+        // Construction des résultats de round
+        const results: PlayerRoundResult[] = room.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          photoUrl: p.photoUrl,
+          pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
+          pointsAfter: p.points,
+          correct: (room.answersGiven as string[]).includes(p.id),
+          eliminated: p.status === 'eliminated',
+          rouletteResult: (p as any)['_rouletteResult'],
+          isTarget: p.isTarget,
+        }));
+        io.to(roomId).emit('round_results', { results });
+        // Nettoyage des champs temporaires
+        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; });
+        // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
+        setTimeout(() => {
+          room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
+          room.answersGiven = [];
+          // Fin de partie : plus de questions
+          if (room.currentQuestionIndex >= questions.length) {
+            // Cherche le gagnant (dernier joueur actif)
+            const stillActive = room.players.filter(p => p.status === 'active');
+            if (stillActive.length === 1) {
+              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            } else {
+              io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
+            }
+            return;
+          }
+          // Fin de partie : un seul joueur actif (après reveal)
+          const stillActive = room.players.filter(p => p.status === 'active');
+          if (stillActive.length === 1) {
+            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            return;
+          }
+          // Sinon, prochaine question
           io.to(roomId).emit('question', {
             question: questions[room.currentQuestionIndex],
             index: room.currentQuestionIndex,
             total: questions.length
           });
-        } else {
-          // Fin de partie : plus de questions
-          io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
-        }
-        // Fin de partie : un seul joueur actif
-        if (activePlayers.length === 1) {
-          io.to(roomId).emit('game_over', { reason: 'last_player', winner: activePlayers[0] });
-        }
+        }, 2000);
       }
       callback({ correct: isCorrect, points: player.points, nextQuestion: questions[room.currentQuestionIndex] });
       io.to(roomId).emit('players_update', {
@@ -177,8 +207,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         callback({ points: player.points, error: 'Déjà répondu ou non concerné.' });
         return;
       }
+      if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       if (choice === 'lose1') {
         player.points -= 1;
+        (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
         room.answersGiven.push(player.id);
         if (checkElimination(player, room, io, roomId, callback)) return;
         callback({ points: player.points });
@@ -212,9 +244,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           rouletteResult = 'Tu deviens la cible !';
           break;
       }
+      (player as any)['_rouletteResult'] = rouletteResult;
       room.answersGiven.push(player.id);
       if (checkElimination(player, room, io, roomId, callback, false, rouletteResult)) return;
-      callback({ points: player.points, rouletteResult });
+      callback({ points: player.points });
       io.to(roomId).emit('players_update', {
         players: room.players,
         masterId: room.masterId,
@@ -225,8 +258,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
 
     /**
      * Vérifie l'élimination d'un joueur, envoie les events et exécute le callback si besoin
+     * Ajout d'un paramètre skipGameOver pour ne pas envoyer game_over directement
      */
-    function checkElimination(player: Player, room: any, io: Server, roomId: string, callback: Function, correct?: boolean, rouletteResult?: string) {
+    function checkElimination(player: Player, room: any, io: Server, roomId: string, callback: Function, correct?: boolean, rouletteResult?: string, skipGameOver?: boolean) {
       if (player.points <= 0) {
         player.status = 'eliminated';
         callback({ correct, points: player.points, eliminated: true, rouletteResult });
@@ -236,11 +270,6 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           started: room.started,
           id: room.id,
         });
-        // Fin de partie : un seul joueur actif
-        const activePlayers = room.players.filter((p: Player) => p.status === 'active');
-        if (activePlayers.length === 1) {
-          io.to(roomId).emit('game_over', { reason: 'last_player', winner: activePlayers[0] });
-        }
         return true;
       }
       return false;

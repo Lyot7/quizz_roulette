@@ -25,4 +25,27 @@ export interface GameState {
   room: Room;
   currentPlayerId: string;
   quizFinished: boolean;
+}
+
+/**
+ * Résultat d'un joueur pour un round donné
+ */
+export interface PlayerRoundResult {
+  id: string;
+  name: string;
+  photoUrl?: string;
+  pointsBefore: number;
+  pointsAfter: number;
+  correct: boolean;
+  eliminated?: boolean;
+  rouletteResult?: string;
+  isTarget?: boolean;
+}
+
+/**
+ * Résultats d'un round pour tous les joueurs
+ */
+export interface RoundResults {
+  questionIndex: number;
+  results: PlayerRoundResult[];
 } 
