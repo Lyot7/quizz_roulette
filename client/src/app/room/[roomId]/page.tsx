@@ -275,8 +275,8 @@ export default function RoomPage() {
             </div>
           </div>
         )}
-        {/* Liste des joueurs : affichée avant le début OU hors phase question */}
-        {(!room.started || phase !== 'question') && (
+        {/* Liste des joueurs : affichée avant le début OU hors phase question (mais PAS pendant les résultats) */}
+        {(!room.started || (phase !== 'question' && phase !== 'results')) && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
             {room.players.map((player) => (
               <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
