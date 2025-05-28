@@ -164,6 +164,7 @@ export default function RoomPage() {
                 </div>
               )}
               <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
+              <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
             </div>
           ))}
         </div>
