@@ -330,7 +330,11 @@ export default function RoomPage() {
         {gameOver && phase !== 'results' && (
           <div className="mt-8 p-6 bg-white rounded-lg shadow text-center flex flex-col items-center gap-4">
             <div className="text-2xl font-bold text-neutral-900 mb-2">Fin de la partie</div>
-            {gameOver.winner ? (
+            {gameOver.reason === 'draw' && Array.isArray((gameOver as any).names) ? (
+              <div className="text-yellow-600 text-xl font-semibold">
+                Égalité entre {(gameOver as any).names.join(', ')} !
+              </div>
+            ) : gameOver.winner ? (
               <div className="text-green-600 text-xl font-semibold">🏆 Gagnant : {gameOver.winner.name}</div>
             ) : (
               <div className="text-neutral-700 text-lg">{gameOver.reason === 'no_more_questions' ? 'Toutes les questions ont été posées.' : 'Fin de partie.'}</div>

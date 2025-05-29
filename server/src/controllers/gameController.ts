@@ -169,11 +169,17 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           room.answersGiven = [];
           (room as any).activePlayersAtRoundStart = undefined;
           // Fin de partie : plus de questions
+          const questions = (room as any).questions as Question[];
           if (room.currentQuestionIndex >= questions.length) {
             // Cherche le gagnant (dernier joueur actif)
             const stillActive = room.players.filter(p => p.status === 'active');
             if (stillActive.length === 1) {
               io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            } else if (stillActive.length === 0) {
+              // Égalité : tous éliminés sur le même round
+              // On prend les joueurs qui viennent d'être éliminés (points === 0 ou moins, status === 'eliminated')
+              const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
+              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
             } else {
               io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
             }
@@ -183,6 +189,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
             io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            return;
+          } else if (stillActive.length === 0) {
+            // Égalité : tous éliminés sur le même round
+            const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
+            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
             return;
           }
           // Sinon, prochaine question
@@ -326,6 +337,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             const stillActive = room.players.filter(p => p.status === 'active');
             if (stillActive.length === 1) {
               io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            } else if (stillActive.length === 0) {
+              // Égalité : tous éliminés sur le même round
+              const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
+              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
             } else {
               io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
             }
@@ -335,6 +350,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
             io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            return;
+          } else if (stillActive.length === 0) {
+            // Égalité : tous éliminés sur le même round
+            const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
+            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
             return;
           }
           // Sinon, prochaine question
