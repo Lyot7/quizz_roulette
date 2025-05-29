@@ -10,6 +10,46 @@ import { QuestionComponent } from '@components/Question';
 import { Button } from '@components/Button';
 import { FaCrosshairs } from 'react-icons/fa';
 
+// Fonction utilitaire pour générer un CSV à partir d'un tableau d'objets
+function exportStatsToCSV(data: any[], filename = 'stats.csv') {
+  if (!data || !data.length) return;
+  // Génère les lignes enrichies à partir des stats serveur
+  const rows = data.map((p, i) => ({
+    Classement: '', // sera rempli après tri
+    Nom: p.name,
+    'Points finaux': p.points,
+    'Bonnes réponses': p.stats?.goodAnswers ?? '',
+    'Mauvaises réponses': p.stats?.badAnswers ?? '',
+    'Points gagnés': p.stats?.pointsGained ?? '',
+    'Points perdus': p.stats?.pointsLost ?? '',
+    'Temps de survie (round)': p.stats?.survivalRound ?? '',
+    'Points donnés à des cibles': p.stats?.pointsGivenToTargets ?? '',
+    'Éliminé': p.eliminated ? 'Oui' : 'Non',
+  }));
+  // Classement : tri par points, puis par survie
+  rows.sort((a, b) => {
+    if (a['Points finaux'] !== b['Points finaux']) return b['Points finaux'] - a['Points finaux'];
+    return (b['Temps de survie (round)'] ?? 0) - (a['Temps de survie (round)'] ?? 0);
+  });
+  rows.forEach((row, i) => { row.Classement = String(i + 1); });
+  const headers = Object.keys(rows[0]);
+  const csvRows = [headers.join(',')];
+  for (const row of rows) {
+    const r = row as Record<string, any>;
+    csvRows.push(headers.map(h => JSON.stringify(r[h] ?? '')).join(','));
+  }
+  const csvContent = csvRows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { socket } = useSocket();
@@ -28,12 +68,19 @@ export default function RoomPage() {
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [currentTargetId, setCurrentTargetId] = useState<string | null>(null);
+  const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
     setMyId(socket.id || null);
     socket.emit('get_players', roomId);
-    const handleUpdate = (data: any) => setRoom(data);
+    const handleUpdate = (data: any) => {
+      setRoom(data);
+      // Si le joueur courant est bien dans la room, on considère qu'il a rejoint
+      if (data && data.players && socket.id && data.players.some((p: any) => p.id === socket.id)) {
+        setHasJoinedRoom(true);
+      }
+    };
     const handleQuestion = (data: { question: Question; index: number; total: number }) => {
       console.log('[RoomPage] Received question', data);
       setCurrentQuestion(data);
@@ -136,6 +183,25 @@ export default function RoomPage() {
       }
     }
   }, [phase, roundResults, currentResultIndex]);
+
+  // Quitter la room (bouton ou navigation)
+  const leaveRoom = () => {
+    if (socket && roomId) {
+      socket.emit('leave_room', roomId, () => {
+        router.push('/');
+      });
+    } else {
+      router.push('/');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (socket && roomId && hasJoinedRoom) {
+        socket.emit('leave_room', roomId);
+      }
+    };
+  }, [socket, roomId, hasJoinedRoom]);
 
   if (!room) {
     return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
@@ -310,18 +376,10 @@ export default function RoomPage() {
                               ? 'Mauvaise réponse'
                               : 'Roulette : rien ne se passe'}
                       </span>
-                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
-                      {result.isTarget && idx === currentResultIndex && myId && myId !== result.id && (
-                        <Button onClick={() => {
-                          if (!socket || !socket.emit) return;
-                          socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
-                            setRouletteResult(res.rouletteResult || 'Coup tiré sur la cible.');
-                            setLastResult(r => r ? { ...r, points: res.points } : r);
-                          });
-                        }} className="mt-2 bg-black hover:bg-gray-800 text-white">
-                          Tirer sur {result.name}
-                        </Button>
+                      {result.shotTargetThisRound && (
+                        <span className="block text-sm text-black font-semibold mt-1">A tiré sur une cible</span>
                       )}
+                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                     </>
                   ) : (
                     <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
@@ -347,6 +405,22 @@ export default function RoomPage() {
             <div className="flex gap-4 mt-6">
               <Button onClick={() => router.push('/')} className="bg-blue-600 hover:bg-blue-700 text-white">Retour à l'accueil</Button>
               <Button onClick={() => router.push('/create')} className="bg-green-600 hover:bg-green-700 text-white">Rejouer</Button>
+              <Button
+                onClick={() => {
+                  if (gameOver && Array.isArray((gameOver as any).allPlayerStats) && (gameOver as any).allPlayerStats.length > 0) {
+                    exportStatsToCSV((gameOver as any).allPlayerStats, 'stats.csv');
+                  } else if (roundResults && roundResults.length > 0) {
+                    exportStatsToCSV(roundResults, 'stats.csv');
+                  } else if (gameOver?.reason === 'draw' && Array.isArray((gameOver as any).names)) {
+                    exportStatsToCSV((gameOver as any).names.map((name: string) => ({ name })), 'stats.csv');
+                  } else if (gameOver?.winner) {
+                    exportStatsToCSV([{ name: gameOver.winner.name, points: gameOver.winner.points }], 'stats.csv');
+                  }
+                }}
+                className="bg-gray-600 hover:bg-gray-700 text-white"
+              >
+                Exporter les stats (CSV)
+              </Button>
             </div>
           </div>
         )}
@@ -379,6 +453,13 @@ export default function RoomPage() {
             })}
           </div>
         )}
+        {/* Bouton Quitter la room, toujours visible en haut à droite */}
+        <button
+          className="absolute top-4 right-4 px-4 py-2 bg-neutral-200 rounded hover:bg-neutral-300 text-neutral-700 font-semibold shadow"
+          onClick={leaveRoom}
+        >
+          Quitter la room
+        </button>
       </main>
     </div>
   );

@@ -20,6 +20,16 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         isTarget: false,
       };
       roomService.addPlayer(room.id, newPlayer);
+      // Initialisation des stats pour chaque joueur
+      room.playerStats = room.playerStats || {};
+      room.playerStats[newPlayer.id] = {
+        goodAnswers: 0,
+        badAnswers: 0,
+        pointsGained: 0,
+        pointsLost: 0,
+        survivalRound: 0,
+        pointsGivenToTargets: 0,
+      };
       io.to(room.id).emit('players_update', {
         players: room.players,
         masterId: room.masterId,
@@ -28,6 +38,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       });
       socket.join(room.id);
       callback(room.id);
+      // Notifier tous les clients de la nouvelle liste de rooms
+      io.emit('rooms_update', roomService.listOpenRooms());
     });
 
     socket.on('get_players', (roomId: string) => {
@@ -63,6 +75,16 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       };
       roomService.addPlayer(roomId, newPlayer);
       socket.join(roomId);
+      // Initialisation des stats pour chaque joueur
+      room.playerStats = room.playerStats || {};
+      room.playerStats[newPlayer.id] = {
+        goodAnswers: 0,
+        badAnswers: 0,
+        pointsGained: 0,
+        pointsLost: 0,
+        survivalRound: 0,
+        pointsGivenToTargets: 0,
+      };
       io.to(roomId).emit('players_update', {
         players: room.players,
         masterId: room.masterId,
@@ -70,6 +92,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         id: room.id,
       });
       callback(true);
+      io.emit('rooms_update', roomService.listOpenRooms());
     });
 
     socket.on('start_game', (roomId: string) => {
@@ -90,6 +113,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       (room as any).questions = shuffledQuestions;
       console.log('[Server] Emitting question to room', roomId);
       emitQuestion(room, room.currentQuestionIndex);
+      io.emit('rooms_update', roomService.listOpenRooms());
     });
 
     // Au début de chaque question, stocke la liste des joueurs actifs
@@ -133,6 +157,15 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const pointsBefore = player.points;
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       (player as any)._lastCorrect = isCorrect;
+      // MAJ stats : bonne/mauvaise réponse
+      if (room.playerStats && room.playerStats[player.id]) {
+        if (isCorrect) {
+          room.playerStats[player.id].goodAnswers++;
+          room.playerStats[player.id].pointsGained++;
+        } else {
+          room.playerStats[player.id].badAnswers++;
+        }
+      }
       if (isCorrect) {
         player.points += 1;
       } else {
@@ -159,6 +192,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
+          stats: room.playerStats ? room.playerStats[p.id] : undefined,
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
@@ -174,26 +208,26 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             // Cherche le gagnant (dernier joueur actif)
             const stillActive = room.players.filter(p => p.status === 'active');
             if (stillActive.length === 1) {
-              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
             } else if (stillActive.length === 0) {
               // Égalité : tous éliminés sur le même round
               // On prend les joueurs qui viennent d'être éliminés (points === 0 ou moins, status === 'eliminated')
               const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
-              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
+              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
             } else {
-              io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
+              io.to(roomId).emit('game_over', { reason: 'no_more_questions', allPlayerStats: getAllPlayerStats(room) });
             }
             return;
           }
           // Fin de partie : un seul joueur actif (après reveal)
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
-            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
             return;
           } else if (stillActive.length === 0) {
             // Égalité : tous éliminés sur le même round
             const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
-            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
+            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
             return;
           }
           // Sinon, prochaine question
@@ -224,11 +258,18 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         return;
       }
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
+      // Réinitialise le flag shotTargetThisRound pour tous les joueurs au début du choix
+      room.players.forEach(p => { (p as any)._shotTargetThisRound = false; });
       if (choice === 'lose1') {
         player.points -= 1;
         (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
         (player as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
+        // MAJ stats : mauvaise réponse et points perdus
+        if (room.playerStats && room.playerStats[player.id]) {
+          room.playerStats[player.id].badAnswers++;
+          room.playerStats[player.id].pointsLost++;
+        }
         checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
@@ -252,10 +293,16 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             break;
           case '-2':
             player.points -= 2;
+            if (room.playerStats && room.playerStats[player.id]) {
+              room.playerStats[player.id].pointsLost += 2;
+            }
             rouletteResult = 'Tu perds 2 points !';
             break;
           case '-8':
             player.points -= 8;
+            if (room.playerStats && room.playerStats[player.id]) {
+              room.playerStats[player.id].pointsLost += 8;
+            }
             rouletteResult = 'Tu perds 8 points !';
             break;
           case 'target':
@@ -293,6 +340,15 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
         (target as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
+        // MAJ stats : points donnés à la cible
+        if (room.playerStats && room.playerStats[player.id]) {
+          room.playerStats[player.id].pointsGivenToTargets++;
+        }
+        if (room.playerStats && room.playerStats[target.id]) {
+          room.playerStats[target.id].pointsLost++;
+        }
+        // Flag pour le reveal : ce joueur a tiré sur la cible ce round
+        (player as any)._shotTargetThisRound = true;
         // Vérifie élimination de la cible
         const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
         if (eliminated) {
@@ -321,10 +377,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
+          stats: room.playerStats ? room.playerStats[p.id] : undefined,
+          shotTargetThisRound: !!(p as any)._shotTargetThisRound,
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
-        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; });
+        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; delete (p as any)._shotTargetThisRound; });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
@@ -336,25 +394,25 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             // Cherche le gagnant (dernier joueur actif)
             const stillActive = room.players.filter(p => p.status === 'active');
             if (stillActive.length === 1) {
-              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+              io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
             } else if (stillActive.length === 0) {
               // Égalité : tous éliminés sur le même round
               const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
-              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
+              io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
             } else {
-              io.to(roomId).emit('game_over', { reason: 'no_more_questions' });
+              io.to(roomId).emit('game_over', { reason: 'no_more_questions', allPlayerStats: getAllPlayerStats(room) });
             }
             return;
           }
           // Fin de partie : un seul joueur actif (après reveal)
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
-            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0] });
+            io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
             return;
           } else if (stillActive.length === 0) {
             // Égalité : tous éliminés sur le même round
             const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
-            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name) });
+            io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
             return;
           }
           // Sinon, prochaine question
@@ -377,6 +435,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           started: room.started,
           id: room.id,
         });
+        // MAJ stats : round d'élimination
+        if (room.playerStats && room.playerStats[player.id]) {
+          room.playerStats[player.id].survivalRound = room.currentQuestionIndex || 0;
+        }
         return true;
       }
       return false;
@@ -388,14 +450,52 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       callback(openRooms);
     });
 
+    socket.on('leave_room', (roomId: string, callback?: () => void) => {
+      const room = roomService.getRoom(roomId);
+      if (!room) return;
+      // Si le joueur est le MJ, on supprime la room
+      if (room.masterId === socket.id) {
+        io.to(roomId).emit('room_closed');
+        roomService.getAllRooms().delete(roomId.toUpperCase());
+      } else {
+        roomService.removePlayer(socket.id);
+      }
+      io.emit('rooms_update', roomService.listOpenRooms());
+      if (callback) callback();
+    });
+
     socket.on('disconnect', () => {
-      // Parcours toutes les rooms pour voir si le MJ se déconnecte
+      let roomsChanged = false;
+      // Parcours toutes les rooms pour voir si le MJ ou un joueur se déconnecte
       for (const [roomId, room] of roomService.getAllRooms().entries()) {
         if (room.masterId === socket.id) {
           io.to(roomId).emit('room_closed');
           roomService.getAllRooms().delete(roomId);
+          roomsChanged = true;
+        } else if (room.players.some(p => p.id === socket.id)) {
+          roomService.removePlayer(socket.id);
+          roomsChanged = true;
         }
+      }
+      if (roomsChanged) {
+        console.log('[Socket] Déconnexion détectée, nettoyage des rooms vides avant rooms_update...');
+        roomService.cleanEmptyRooms();
+        const openRooms = roomService.listOpenRooms();
+        console.log('[Socket] Rooms ouvertes après nettoyage :', openRooms.map(r => r.id));
+        io.emit('rooms_update', openRooms);
       }
     });
   });
+}
+
+// Ajout d'une fonction utilitaire pour générer la liste complète des stats à envoyer
+function getAllPlayerStats(room: any) {
+  return room.players.map((p: any) => ({
+    id: p.id,
+    name: p.name,
+    photoUrl: p.photoUrl,
+    points: p.points,
+    eliminated: p.status === 'eliminated',
+    stats: room.playerStats ? room.playerStats[p.id] : undefined,
+  }));
 } 

@@ -18,11 +18,34 @@ export default function JoinGame() {
   const router = useRouter();
 
   useEffect(() => {
-    console.log('[Join] useEffect fetchOpenRooms', { fetchOpenRooms });
-    fetchOpenRooms().then(rooms => {
-      setOpenRooms(rooms);
-      console.log('[Join] openRooms fetched', rooms);
-    });
+    if (!socket) return;
+    fetchOpenRooms().then(rooms => setOpenRooms(rooms));
+    const handleRoomsUpdate = (rooms: { id: string, players: number }[]) => {
+      setOpenRooms(prev => {
+        if (
+          prev.length === rooms.length &&
+          prev.every((r, i) => r.id === rooms[i].id && r.players === rooms[i].players)
+        ) {
+          return prev;
+        }
+        return rooms;
+      });
+    };
+    socket.on('rooms_update', handleRoomsUpdate);
+    return () => {
+      socket.off('rooms_update', handleRoomsUpdate);
+    };
+  }, [socket, socket?.id, fetchOpenRooms]);
+
+  // Rafraîchit la liste des rooms quand l'onglet redevient actif (retour arrière, alt-tab, etc.)
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchOpenRooms().then(rooms => setOpenRooms(rooms));
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [fetchOpenRooms]);
 
   const handleJoinRoom = () => {
@@ -63,11 +86,11 @@ export default function JoinGame() {
             maxLength={8}
             required
           />
-          {openRooms.length > 0 && (
+          {openRooms.filter(room => room.players > 0).length > 0 && (
             <div>
               <div className="font-medium text-neutral-700 mb-2">Rooms ouvertes :</div>
               <div className="flex flex-col gap-2 mb-4">
-                {openRooms.map(room => (
+                {openRooms.filter(room => room.players > 0).map(room => (
                   <button
                     key={room.id}
                     className={`border rounded px-3 py-2 text-left hover:bg-neutral-100 transition ${roomId === room.id ? 'bg-neutral-200 border-neutral-400' : ''}`}

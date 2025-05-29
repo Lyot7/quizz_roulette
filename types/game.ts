@@ -9,6 +9,15 @@ export interface Player {
   isTarget?: boolean;
 }
 
+export interface PlayerStats {
+  goodAnswers: number;
+  badAnswers: number;
+  pointsGained: number;
+  pointsLost: number;
+  survivalRound: number;
+  pointsGivenToTargets: number;
+}
+
 export interface Room {
   id: string;
   players: Player[];
@@ -19,6 +28,10 @@ export interface Room {
    * IDs des joueurs ayant répondu à la question courante
    */
   answersGiven?: string[];
+  /**
+   * Statistiques détaillées par joueur (clé = player.id)
+   */
+  playerStats?: { [playerId: string]: PlayerStats };
 }
 
 export interface GameState {

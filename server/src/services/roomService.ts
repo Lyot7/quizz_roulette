@@ -29,11 +29,33 @@ export class RoomService {
   }
 
   listOpenRooms(maxPlayers: number = 8): Room[] {
-    return Array.from(this.rooms.values()).filter(room => !room.started && room.players.length < maxPlayers);
+    this.cleanEmptyRooms();
+    return Array.from(this.rooms.values()).filter(room => !room.started && room.players.length > 0 && room.players.length < maxPlayers);
   }
 
   getAllRooms() {
     return this.rooms;
+  }
+
+  cleanEmptyRooms() {
+    for (const [roomId, room] of this.rooms.entries()) {
+      if (room.players.length === 0) {
+        this.rooms.delete(roomId.toUpperCase());
+      }
+    }
+  }
+
+  removePlayer(playerId: string) {
+    for (const [roomId, room] of this.rooms.entries()) {
+      const idx = room.players.findIndex(p => p.id === playerId);
+      if (idx !== -1) {
+        room.players.splice(idx, 1);
+        // Si la room est vide après le départ, on la supprime
+        if (room.players.length === 0) {
+          this.rooms.delete(roomId.toUpperCase());
+        }
+      }
+    }
   }
 
   // ... autres méthodes à ajouter (removePlayer, startGame, updatePoints, roulette, etc.)
