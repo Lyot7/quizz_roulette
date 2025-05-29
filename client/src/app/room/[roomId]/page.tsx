@@ -183,21 +183,25 @@ export default function RoomPage() {
                 style={{ width: `${(timer / 20000) * 100}%` }}
               />
             </div>
-            <QuestionComponent
-              question={currentQuestion.question}
-              index={currentQuestion.index}
-              total={currentQuestion.total}
-              onSubmit={selected => {
-                if (!socket || !socket.emit) return;
-                setAnswered(true);
-                if (timerRef.current) clearInterval(timerRef.current);
-                socket.emit('answer_question', room.id, selected, (result: { correct: boolean; points: number; error?: string }) => {
-                  setLastResult(result);
-                  // Ici, on attendra l'event 'round_results' pour passer à la phase résultats
-                });
-              }}
-              disabled={answered}
-            />
+            {/* Affiche la question uniquement si pas encore répondu */}
+            {!answered && (
+              <QuestionComponent
+                question={currentQuestion.question}
+                index={currentQuestion.index}
+                total={currentQuestion.total}
+                onSubmit={selected => {
+                  if (!socket || !socket.emit) return;
+                  setAnswered(true);
+                  if (timerRef.current) clearInterval(timerRef.current);
+                  socket.emit('answer_question', room.id, selected, (result: { correct: boolean; points: number; error?: string }) => {
+                    setLastResult(result);
+                    // Ici, on attendra l'event 'round_results' pour passer à la phase résultats
+                  });
+                }}
+                disabled={answered}
+              />
+            )}
+            {/* Affiche le résultat dès qu'on a répondu */}
             {lastResult && (
               <div className={`mt-4 text-center text-lg font-bold ${lastResult.correct ? 'text-green-600' : 'text-red-500'}`}>
                 {lastResult.correct ? 'Bonne réponse !' : 'Mauvaise réponse.'}
