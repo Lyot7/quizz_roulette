@@ -228,7 +228,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         });
       } else if (choice === 'roulette') {
         // Roulette russe : rien, -2, -8, ou devenir la cible
-        const outcomes = ['nothing', '-2', '-8', 'target'] as const;
+        let outcomes: string[] = ['nothing', '-2', '-8', 'target'];
+        if (player.isTarget) {
+          // Si déjà cible, on retire 'target' des issues possibles
+          outcomes = ['nothing', '-2', '-8'];
+        }
         const result = outcomes[Math.floor(Math.random() * outcomes.length)];
         let rouletteResult = '';
         switch (result) {

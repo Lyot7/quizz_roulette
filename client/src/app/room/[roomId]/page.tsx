@@ -27,6 +27,7 @@ export default function RoomPage() {
   const [phase, setPhase] = useState<'question' | 'results' | 'waiting'>('question');
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
+  const [currentTargetId, setCurrentTargetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
@@ -114,6 +115,11 @@ export default function RoomPage() {
   // Animation d'incrémentation des résultats (après le timeout initial)
   useEffect(() => {
     if (phase === 'results' && roundResults.length > 0 && currentResultIndex >= 0) {
+      // Si le joueur révélé à ce tour devient cible, on mémorise son ID
+      const revealed = roundResults[currentResultIndex];
+      if (revealed && revealed.isTarget) {
+        setCurrentTargetId(revealed.id);
+      }
       if (currentResultIndex < roundResults.length - 1) {
         const interval = setInterval(() => {
           setCurrentResultIndex(i => i + 1);
@@ -125,7 +131,6 @@ export default function RoomPage() {
           setPhase('question');
           setRoundResults([]);
           setCurrentResultIndex(0);
-          // Ici, on attend l'event 'question' du serveur pour la prochaine question
         }, 3000);
         return () => clearTimeout(timeout);
       }
@@ -217,8 +222,8 @@ export default function RoomPage() {
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
-                      {/* Bouton Tirer sur la cible : seulement si une cible a été révélée dans roundResults */}
-                      {(phase as 'results' | 'question' | 'waiting') === 'results' && roundResults.some((r, idx) => r.isTarget && idx <= currentResultIndex) && !room.players.find(p => p.id === myId)?.isTarget && (
+                      {/* Bouton Tirer sur la cible : seulement si une cible existe et que le joueur courant n'est pas la cible */}
+                      {room.players.some(p => p.isTarget) && !room.players.find(p => p.id === myId)?.isTarget && (
                         <Button onClick={() => {
                           if (!socket || !socket.emit) return;
                           socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
@@ -226,7 +231,7 @@ export default function RoomPage() {
                             setLastResult(r => r ? { ...r, points: res.points } : r);
                           });
                         }} className="bg-black hover:bg-gray-800 text-white">
-                          Tirer sur {roundResults.find((r, idx) => r.isTarget && idx <= currentResultIndex)?.name || 'la cible'}
+                          Tirer sur {room.players.find(p => p.isTarget)?.name || 'la cible'}
                         </Button>
                       )}
                     </div>
@@ -283,7 +288,7 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && currentResultIndex !== -1 && idx <= currentResultIndex && (
+                    {result.isTarget && idx === currentResultIndex && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
@@ -340,26 +345,30 @@ export default function RoomPage() {
         {/* Liste des joueurs : affichée avant le début OU hors phase question (mais PAS pendant les résultats) */}
         {(!room.started || (phase !== 'question' && phase !== 'results')) && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
-            {room.players.map((player) => (
-              <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
-                <div className="relative">
-                  {player.photoUrl ? (
-                    <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
-                  ) : (
-                    <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
-                      <span>{player.name[0]?.toUpperCase() || '?'}</span>
-                    </div>
-                  )}
-                  {player.isTarget && (
-                    <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
-                      <FaCrosshairs />
-                    </span>
-                  )}
+            {room.players.map((player) => {
+              // Affiche l'icône si le joueur est cible dans room.players OU si c'est le currentTargetId mémorisé
+              const isTarget = player.isTarget || (currentTargetId && player.id === currentTargetId);
+              return (
+                <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
+                  <div className="relative">
+                    {player.photoUrl ? (
+                      <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+                    ) : (
+                      <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
+                        <span>{player.name[0]?.toUpperCase() || '?'}</span>
+                      </div>
+                    )}
+                    {isTarget && (
+                      <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                        <FaCrosshairs />
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
+                  <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
                 </div>
-                <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
-                <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>
