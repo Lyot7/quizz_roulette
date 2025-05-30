@@ -28,8 +28,10 @@
     "baseUrl": "./src",
     "paths": {
       "@components/*": ["components/*"],
+      "@/components/*": ["components/*"],
       "@hooks/*": ["hooks/*"],
       "@types/*": ["../../types/*"],
+      "@/types": ["../../types/index.ts"],
       "@utils/*": ["utils/*"],
       "@context/*": ["context/*"],
       "@/context/*": ["context/*"]

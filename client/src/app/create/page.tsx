@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@components/Button';
 import { WebcamCapture } from '@components/WebcamCapture';
 import { useSocket } from '@hooks/useSocket';
-import type { Player } from '@types/game';
+import type { Player } from '@/types';
 
 export default function CreateGame() {
   const [pseudo, setPseudo] = useState('');

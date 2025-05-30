@@ -5,7 +5,7 @@ import { Button } from '@components/Button';
 import { WebcamCapture } from '@components/WebcamCapture';
 import { useSocket } from '@hooks/useSocket';
 // @ts-ignore
-import type { Player } from '@types/game';
+import type { Player } from '@/types';
 
 export default function JoinGame() {
   const [roomId, setRoomId] = useState('');
