@@ -308,6 +308,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           case 'target':
             room.players.forEach(p => { if (p.id !== player.id) p.isTarget = false; });
             player.isTarget = true;
+            // Stocke le round courant comme round où le joueur est devenu cible
+            (player as any)._targetRound = room.currentQuestionIndex;
             rouletteResult = 'Tu deviens la cible !';
             break;
         }
@@ -333,9 +335,15 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           callback({ points: player.points, error: 'Tu ne peux pas te tirer dessus toi-même.' });
           return;
         }
+        // Vérifie si la cible peut être visée (round actuel > round où elle est devenue cible)
+        const targetRound = (target as any)._targetRound;
+        if (typeof targetRound === 'number' && room.currentQuestionIndex < targetRound + 1) {
+          callback({ points: player.points, error: 'La cible ne peut pas être visée au round où elle est devenue cible.' });
+          return;
+        }
         if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
         target.points -= 1;
-        (player as any)['_rouletteResult'] = `Tu as tiré sur la cible (${target.name}).`;
+        (player as any)['_rouletteResult'] = `Tu as tiré sur la cible.`;
         (player as any)._lastCorrect = false;
         (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
         (target as any)._lastCorrect = false;
@@ -377,12 +385,18 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
+          targetRound: (p as any)._targetRound,
           stats: room.playerStats ? room.playerStats[p.id] : undefined,
           shotTargetThisRound: !!(p as any)._shotTargetThisRound,
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
-        room.players.forEach(p => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; delete (p as any)._shotTargetThisRound; });
+        room.players.forEach(p => { 
+          delete (p as any)['_pointsBefore']; 
+          delete (p as any)['_rouletteResult']; 
+          delete (p as any)._lastCorrect; 
+          delete (p as any)._shotTargetThisRound;
+        });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;

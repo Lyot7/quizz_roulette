@@ -16,7 +16,7 @@ alwaysApply: true
 - À chaque question :
   - Bonne réponse : +1 point
   - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible)
-- La cible peut être visée lors d'une erreur d'un joueur pour perdre un point à sa place
+- La cible peut être visée lors d'une erreur d'un joueur pour perdre un point à sa place (la cible est persistante tout au long du jeu jusqu'à son élimination et elle ne peut pas être visée si elle vient tout juste de devenir cible sur la question en cours, il faut attendre le reveal de fin de round avant de pouvoir lui tirer dessus, le logo cible persiste sur le joueur, pas uniquement lorsque les nouveaux points sont reveal à nouveau)
 - Rooms gérées côté serveur, création de salle par un MJ, lien d'invitation
 - Accès refusé si éliminé/non inscrit
 - Questions et réponses dans le désordre

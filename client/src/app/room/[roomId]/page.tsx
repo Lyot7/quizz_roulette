@@ -68,7 +68,15 @@ export default function RoomPage() {
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [currentTargetId, setCurrentTargetId] = useState<string | null>(null);
+  const [currentRound, setCurrentRound] = useState(0);
   const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
+
+  // Utiliser l'index de question du serveur comme round courant
+  useEffect(() => {
+    if (currentQuestion) {
+      setCurrentRound(currentQuestion.index);
+    }
+  }, [currentQuestion]);
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
@@ -178,6 +186,8 @@ export default function RoomPage() {
           setPhase('question');
           setRoundResults([]);
           setCurrentResultIndex(0);
+          // Incrémenter le round courant
+          setCurrentRound(prev => prev + 1);
         }, 3000);
         return () => clearTimeout(timeout);
       }
@@ -292,22 +302,26 @@ export default function RoomPage() {
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
-                      {/* Bouton Tirer sur la cible : seulement si une cible existe et que le joueur courant n'est pas la cible */}
-                      {room.players.some(p => p.isTarget) && !room.players.find(p => p.id === myId)?.isTarget && (
+                      {/* Bouton Tirer sur la cible : seulement si une cible existe, n'est pas le joueur courant, et n'a pas été révélée ce round */}
+                      {room.players.some(p => {
+                        const targetRound = roundResults.find(r => r.id === p.id)?.targetRound;
+                        // Permettre de tirer sur la cible dès le round suivant celui où elle est devenue cible
+                        return p.isTarget && p.status === 'active' && (targetRound === undefined || currentQuestion?.index > targetRound);
+                      }) && !room.players.find(p => p.id === myId)?.isTarget && (
                         <Button onClick={() => {
                           if (!socket || !socket.emit) return;
                           socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
-                            setRouletteResult(res.rouletteResult || 'Coup tiré sur la cible.');
                             setLastResult(r => r ? { ...r, points: res.points } : r);
                           });
                         }} className="bg-black hover:bg-gray-800 text-white">
-                          Tirer sur {room.players.find(p => p.isTarget)?.name || 'la cible'}
+                          <FaCrosshairs className="inline-block mr-2" />
+                          Tirer sur la cible
                         </Button>
                       )}
                     </div>
                   </div>
                 )}
-                {rouletteResult && (
+                {rouletteResult && !lastResult.rouletteChoiceNeeded && (
                   <div className="mt-4 text-base text-yellow-700 font-semibold">{rouletteResult}</div>
                 )}
               </div>
@@ -358,7 +372,7 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {result.isTarget && idx === currentResultIndex && (
+                    {(result.isTarget || result.id === currentTargetId) && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
@@ -372,13 +386,12 @@ export default function RoomPage() {
                           ? 'Bonne réponse'
                           : result.isTarget
                             ? 'Cible !'
-                            : (result.pointsAfter < result.pointsBefore)
-                              ? 'Mauvaise réponse'
-                              : 'Roulette : rien ne se passe'}
+                            : result.shotTargetThisRound
+                              ? 'A tiré sur la cible'
+                              : (result.pointsAfter < result.pointsBefore)
+                                ? 'Mauvaise réponse'
+                                : 'Roulette : rien ne se passe'}
                       </span>
-                      {result.shotTargetThisRound && (
-                        <span className="block text-sm text-black font-semibold mt-1">A tiré sur une cible</span>
-                      )}
                       <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                     </>
                   ) : (
@@ -404,7 +417,6 @@ export default function RoomPage() {
             <div className="mt-4 text-neutral-500">Merci d'avoir joué !</div>
             <div className="flex gap-4 mt-6">
               <Button onClick={() => router.push('/')} className="bg-blue-600 hover:bg-blue-700 text-white">Retour à l'accueil</Button>
-              <Button onClick={() => router.push('/create')} className="bg-green-600 hover:bg-green-700 text-white">Rejouer</Button>
               <Button
                 onClick={() => {
                   if (gameOver && Array.isArray((gameOver as any).allPlayerStats) && (gameOver as any).allPlayerStats.length > 0) {
