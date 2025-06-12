@@ -337,8 +337,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
         // Vérifie si la cible peut être visée (round actuel > round où elle est devenue cible)
         const targetRound = (target as any)._targetRound;
-        if (typeof targetRound === 'number' && room.currentQuestionIndex < targetRound + 1) {
+        if (typeof targetRound === 'number' && room.currentQuestionIndex <= targetRound) {
           callback({ points: player.points, error: 'La cible ne peut pas être visée au round où elle est devenue cible.' });
+          return;
+        }
+        // Vérifie si le joueur a déjà tiré sur la cible ce round
+        if ((target as any)._shotThisRound?.includes(player.id)) {
+          callback({ points: player.points, error: 'Tu as déjà tiré sur la cible ce round.' });
           return;
         }
         if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
@@ -357,6 +362,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
         // Flag pour le reveal : ce joueur a tiré sur la cible ce round
         (player as any)._shotTargetThisRound = true;
+        // Marquer que ce joueur a tiré sur la cible ce round
+        (target as any)._shotThisRound = (target as any)._shotThisRound || [];
+        (target as any)._shotThisRound.push(player.id);
         // Vérifie élimination de la cible
         const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
         if (eliminated) {
@@ -396,6 +404,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)['_rouletteResult']; 
           delete (p as any)._lastCorrect; 
           delete (p as any)._shotTargetThisRound;
+          delete (p as any)._shotThisRound;
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {

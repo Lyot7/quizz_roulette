@@ -69,7 +69,11 @@ export default function RoomPage() {
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [currentTargetId, setCurrentTargetId] = useState<string | null>(null);
   const [currentRound, setCurrentRound] = useState(0);
+  const [targetRound, setTargetRound] = useState<number | null>(null);
   const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
+  const [hasShotTarget, setHasShotTarget] = useState(false);
+  const [shotTargetName, setShotTargetName] = useState<string | null>(null);
+  const [availableTargets, setAvailableTargets] = useState<{id: string, name: string}[]>([]);
 
   // Utiliser l'index de question du serveur comme round courant
   useEffect(() => {
@@ -194,6 +198,43 @@ export default function RoomPage() {
     }
   }, [phase, roundResults, currentResultIndex]);
 
+  // Mettre à jour le round de la cible quand elle est révélée
+  useEffect(() => {
+    if (phase === 'results' && roundResults.length > 0) {
+      const target = roundResults.find(r => r.isTarget);
+      if (target) {
+        setCurrentTargetId(target.id);
+        setTargetRound(currentRound);
+      }
+    }
+  }, [phase, roundResults, currentRound]);
+
+  // Réinitialiser la cible quand on passe à une nouvelle question
+  useEffect(() => {
+    if (phase === 'question') {
+      setCurrentTargetId(null);
+      setTargetRound(null);
+    }
+  }, [phase]);
+
+  // Réinitialiser l'état du tir sur la cible à chaque nouvelle question
+  useEffect(() => {
+    if (phase === 'question') {
+      setHasShotTarget(false);
+      setShotTargetName(null);
+    }
+  }, [phase]);
+
+  // Mettre à jour les cibles disponibles à chaque round
+  useEffect(() => {
+    if (phase === 'question' && room) {
+      const targets = room.players
+        .filter(p => p.isTarget && p.status === 'active')
+        .map(p => ({ id: p.id, name: p.name }));
+      setAvailableTargets(targets);
+    }
+  }, [phase, room]);
+
   // Quitter la room (bouton ou navigation)
   const leaveRoom = () => {
     if (socket && roomId) {
@@ -303,20 +344,38 @@ export default function RoomPage() {
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
                       {/* Bouton Tirer sur la cible : seulement si une cible existe, n'est pas le joueur courant, et n'a pas été révélée ce round */}
-                      {room.players.some(p => {
-                        const targetRound = roundResults.find(r => r.id === p.id)?.targetRound;
-                        // Permettre de tirer sur la cible dès le round suivant celui où elle est devenue cible
-                        return p.isTarget && p.status === 'active' && (targetRound === undefined || currentQuestion?.index > targetRound);
-                      }) && !room.players.find(p => p.id === myId)?.isTarget && (
-                        <Button onClick={() => {
-                          if (!socket || !socket.emit) return;
-                          socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
-                            setLastResult(r => r ? { ...r, points: res.points } : r);
-                          });
-                        }} className="bg-black hover:bg-gray-800 text-white">
-                          <FaCrosshairs className="inline-block mr-2" />
-                          Tirer sur la cible
-                        </Button>
+                      {availableTargets.length > 0 && !hasShotTarget && !roundResults.some(r => r.id === myId) && (
+                        <div className="flex flex-col gap-2">
+                          {availableTargets.map(target => {
+                            const targetRound = roundResults.find(r => r.id === target.id)?.targetRound;
+                            // Vérifier que :
+                            // 1. On a un targetRound valide
+                            // 2. Le round actuel est strictement supérieur au round où la cible a été révélée
+                            // 3. Le round actuel n'est pas le round de révélation
+                            const canShoot = targetRound !== undefined && 
+                                            currentQuestion?.index > targetRound && 
+                                            currentQuestion?.index !== targetRound;
+                            
+                            return canShoot && (
+                              <Button
+                                key={target.id}
+                                onClick={() => {
+                                  if (!socket || !socket.emit) return;
+                                  setHasShotTarget(true);
+                                  setShotTargetName(target.name);
+                                  socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
+                                    setLastResult(r => r ? { ...r, points: res.points } : r);
+                                    setRouletteResult(`Vous avez tiré sur ${target.name}`);
+                                  });
+                                }}
+                                className="bg-black hover:bg-gray-800 text-white"
+                              >
+                                <FaCrosshairs className="inline-block mr-2" />
+                                Tirer sur {target.name}
+                              </Button>
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -387,10 +446,10 @@ export default function RoomPage() {
                           : result.isTarget
                             ? 'Cible !'
                             : result.shotTargetThisRound
-                              ? 'A tiré sur la cible'
+                              ? `A tiré sur ${room.players.find(p => p.isTarget)?.name || 'la cible'}`
                               : (result.pointsAfter < result.pointsBefore)
                                 ? 'Mauvaise réponse'
-                                : 'Roulette : rien ne se passe'}
+                                : result.rouletteResult || 'Roulette : rien ne se passe'}
                       </span>
                       <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                     </>
