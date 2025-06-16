@@ -16,10 +16,80 @@ alwaysApply: true
 - À chaque question :
   - Bonne réponse : +1 point
   - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible)
-- La cible peut être visée lors d'une erreur d'un joueur pour perdre un point à sa place (la cible est persistante tout au long du jeu jusqu'à son élimination et elle ne peut pas être visée si elle vient tout juste de devenir cible sur la question en cours, il faut attendre le reveal de fin de round avant de pouvoir lui tirer dessus, le logo cible persiste sur le joueur, pas uniquement lorsque les nouveaux points sont reveal à nouveau)
-- Rooms gérées côté serveur, création de salle par un MJ, lien d'invitation
-- Accès refusé si éliminé/non inscrit
-- Questions et réponses dans le désordre
+- La cible peut être visée par un joueur ayant mal répondu à une question, au même titre qu'un choix perdre un point ou jouer à la roulette, 
+    - le joueur devenu cible ne peut se faire tirer dessus uniquement les tours suivants sa révélation (pas le tour ou elle est devenue cible)
+    - La cible perd 1 point si elle a été visée et le joueur qui l'a visée ne perd rien
+    - Si le joueur cible a bien répondu il ne perd pas de points des joueurs qui l'ont ciblés
+    - Un joueur cible ne peut pas se tirer dessus lui-même
+    - Lorsqu'un joueur répond mal à une question, si la cible a été révélée il a la possibilité de lui tirer dessus pour ne pas perdre de points et en faire perdre 1 à la cible (si celle-ci a mal répondue)
+    - Le bouton pour tirer sur la cible doit s'afficher côté client uniquement lorsque le serveur l'autorise à tirer (mêmes conditions)
+    - L'affichage de l'icône de cible est permanent sur un joueur à partir du moment ou elle a été révélée (pas avant le reveal personne par personne, il doit être affiché en même temps que le résultat de la roulette qui l'a défini comme cible par exemple, pour les rounds suivant l'icôe est affichée h24 sur le joueur)
+
+## Règles pour les tests Playwright
+
+### Structure des tests
+- **Organisation** :
+  - Un fichier de test par fonctionnalité majeure
+  - Tests isolés et indépendants
+  - Setup commun dans `setup.ts`
+  - Fixtures réutilisables pour les scénarios communs
+
+### Sélecteurs et assertions
+- **Sélecteurs fiables** :
+  - Utiliser `data-testid` comme sélecteur principal
+  - Éviter les sélecteurs basés sur le texte ou les placeholders
+  - Éviter les sélecteurs CSS complexes
+  - Éviter les sélecteurs basés sur la structure du DOM
+  - Exemple : `[data-testid="player-score"]` au lieu de `.player .score`
+
+- **Assertions** :
+  - Vérifier l'état avant et après chaque action
+  - Utiliser des assertions spécifiques plutôt que génériques
+  - Vérifier les états de chargement et d'erreur
+  - Exemple : `await expect(page.getByTestId('player-score')).toHaveText('7')`
+
+### Gestion des états
+- **États du jeu** :
+  - Vérifier l'état initial (7 points)
+  - Vérifier les transitions d'état
+  - Vérifier les états d'erreur
+  - Vérifier la synchronisation entre joueurs
+
+- **États de l'interface** :
+  - Vérifier la visibilité des éléments
+  - Vérifier les états désactivés/activés
+  - Vérifier les messages d'erreur
+  - Vérifier les états de chargement
+
+### Tests multijoueurs
+- **Configuration** :
+  - Utiliser des fixtures pour la configuration multijoueur
+  - Gérer proprement les ressources (contextes, pages)
+  - Nettoyer les ressources après les tests
+
+- **Synchronisation** :
+  - Vérifier la synchronisation des états entre joueurs
+  - Vérifier les interactions entre joueurs
+  - Vérifier la gestion des déconnexions
+
+### Bonnes pratiques
+- **Fiabilité** :
+  - Ajouter des timeouts appropriés
+  - Gérer les erreurs de manière appropriée
+  - Nettoyer les ressources après les tests
+  - Éviter les tests flaky
+
+- **Maintenance** :
+  - Documenter les sélecteurs utilisés
+  - Centraliser les constantes de test
+  - Réutiliser les helpers de test
+  - Maintenir les tests à jour avec le code
+
+- **Performance** :
+  - Minimiser le nombre de pages ouvertes
+  - Réutiliser les contextes quand possible
+  - Optimiser les assertions
+  - Éviter les attentes inutiles
 
 ## Bonnes pratiques & architecture
 - **Aucune duplication de logique** : toute logique doit être centralisée dans des modules/fichiers dédiés (ex : gestion des points, gestion des rooms, etc.)
