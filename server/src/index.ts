@@ -13,6 +13,29 @@ const allowedOrigins = isDevelopment
   ? ['http://localhost:3000'] 
   : ['https://roulette-next.xyz-agency.com'];
 
+// Middleware pour les headers de sécurité
+app.use((req, res, next) => {
+  // Headers de sécurité de base
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  
+  // CSP header
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+    "style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; " +
+    "font-src 'self'; " +
+    "connect-src 'self' wss://roulette-next.xyz-agency.com; " +
+    "manifest-src 'self'; " +
+    "worker-src 'self' blob:;"
+  );
+  
+  next();
+});
+
 // Middleware pour logger les requêtes
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.url}`);
@@ -30,7 +53,7 @@ if (!isDevelopment) {
   const clientPublicPath = path.resolve(__dirname, '../../client/public');
 
   // Sert les assets statiques Next.js
-  app.use('/_next', express.static(clientBuildPath));
+  app.use('/_next', express.static(path.join(clientBuildPath, 'static')));
   app.use('/public', express.static(clientPublicPath));
   app.use('/icons', express.static(path.join(clientPublicPath, 'icons')));
 
@@ -42,9 +65,24 @@ if (!isDevelopment) {
     res.sendFile(path.join(clientPublicPath, 'sw.js'));
   });
 
+  // Sert le favicon
+  app.get('/favicon.ico', (req, res) => {
+    res.sendFile(path.join(clientPublicPath, 'favicon.ico'));
+  });
+
   // Catch-all : renvoie index.html pour le routing Next.js
   app.get('*', (req, res) => {
-    res.sendFile(path.join(clientBuildPath, 'server/pages/index.html'));
+    const filePath = path.join(clientBuildPath, 'server/app/page.html');
+    console.log('Attempting to serve:', filePath);
+    
+    // Vérifie si le fichier existe
+    if (require('fs').existsSync(filePath)) {
+      res.sendFile(filePath);
+    } else {
+      console.error('File not found:', filePath);
+      // Fallback vers le fichier index.html dans le dossier public
+      res.sendFile(path.join(clientPublicPath, 'index.html'));
+    }
   });
 }
 // --- FIN SERVE NEXT.JS BUILD ---
