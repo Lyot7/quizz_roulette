@@ -4,7 +4,6 @@
     "rootDir": "..",
     "strict": true,
     "noImplicitAny": true,
-    "noEmit": true,
     "esModuleInterop": true,
     "moduleResolution": "node",
     "resolveJsonModule": true,
@@ -27,15 +26,32 @@
     "target": "ES2017",
     "baseUrl": "./src",
     "paths": {
-      "@components/*": ["components/*"],
-      "@/components/*": ["components/*"],
-      "@hooks/*": ["hooks/*"],
-      "@types/*": ["../../types/*"],
-      "@/types": ["../../types/index.ts"],
-      "@utils/*": ["utils/*"],
-      "@context/*": ["context/*"],
-      "@/context/*": ["context/*"]
-    }
+      "@components/*": [
+        "components/*"
+      ],
+      "@/components/*": [
+        "components/*"
+      ],
+      "@hooks/*": [
+        "hooks/*"
+      ],
+      "@types/*": [
+        "../../types/*"
+      ],
+      "@/types": [
+        "../../types/index.ts"
+      ],
+      "@utils/*": [
+        "utils/*"
+      ],
+      "@context/*": [
+        "context/*"
+      ],
+      "@/context/*": [
+        "context/*"
+      ]
+    },
+    "noEmit": true
   },
   "include": [
     "src",

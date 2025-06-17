@@ -2,7 +2,7 @@ import { Server, Socket } from 'socket.io';
 import { RoomService } from '../services/roomService';
 // @ts-ignore
 import type { Player, PlayerRoundResult } from '@/types/game';
-import questions from '../../../questions/questions.json';
+import questions from '../data/questions.json';
 import { Question } from '../../../types/quiz';
 import { shuffle } from '../utils/shuffle';
 
