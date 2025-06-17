@@ -109,13 +109,35 @@ test.describe('Target Logic E2E Tests', () => {
 
       // Wait for game to start and scores to be visible
       await Promise.all(pages.map(async page => {
-        await page.waitForSelector('[data-testid="game-started"]', { timeout: 5000 });
-        await page.getByTestId('player-score').waitFor({ timeout: 5000 });
+        // Wait for the game container to be ready
+        await page.getByRole('main').waitFor({ timeout: 5000 });
+        // Wait for network requests to complete after game start
+        await page.waitForLoadState('networkidle');
+        // Wait for the game state to be ready (waiting room disappears)
+        await page.getByRole('button', { name: 'Démarrer la partie' }).waitFor({ state: 'hidden', timeout: 5000 });
+        // Wait for the game to be ready
+        await page.waitForTimeout(1000); // Give time for game state to update
+        // Wait for the first question to appear
+        await page.getByText(/Question/).waitFor({ timeout: 5000 });
+        // Wait for the question to be fully loaded
+        await page.waitForTimeout(500); // Give time for question to be fully rendered
+        // Wait for the question container to be ready
+        await page.getByRole('article').waitFor({ timeout: 5000 });
+        // Wait for answer buttons to be visible
+        await page.getByRole('button', { name: /Réponse/ }).waitFor({ timeout: 5000 });
+        // Wait for player scores to be visible
+        await page.getByText(/points/).waitFor({ timeout: 5000 });
       }));
 
       // Function to answer a question
       const answerQuestion = async (page: any, isCorrect: boolean) => {
-        await page.waitForSelector('[data-testid="question-text"]', { timeout: 5000 });
+        // Wait for question to be visible
+        await page.getByText(/Question/).waitFor({ timeout: 5000 });
+        // Wait for the question container to be ready
+        await page.getByRole('article').waitFor({ timeout: 5000 });
+        // Wait for answer buttons to be visible
+        await page.getByRole('button', { name: /Réponse/ }).waitFor({ timeout: 5000 });
+        // Get all answer buttons
         const answers = await page.getByRole('button', { name: /Réponse/ }).all();
         if (isCorrect) {
           await answers[0].click();
@@ -126,9 +148,12 @@ test.describe('Target Logic E2E Tests', () => {
 
       // Function to handle penalty phase
       const handlePenalty = async (page: any, chooseRoulette: boolean) => {
-        await page.waitForSelector('[data-testid="penalty-choice"]', { timeout: 5000 });
+        // Wait for penalty choice to be visible
+        await page.getByRole('heading', { name: /Pénalité/ }).waitFor({ timeout: 5000 });
         if (chooseRoulette) {
           await page.getByRole('button', { name: 'Roulette' }).click();
+          // Wait for roulette animation
+          await page.getByRole('heading', { name: /Résultat/ }).waitFor({ timeout: 5000 });
         } else {
           await page.getByRole('button', { name: 'Perdre 1 point' }).click();
         }
@@ -142,12 +167,9 @@ test.describe('Target Logic E2E Tests', () => {
       await answerQuestion(pages[1], false);
       await handlePenalty(pages[1], true);
       
-      // Wait for roulette result
-      await pages[1].waitForSelector('[data-testid="roulette-result"]');
-      
       // Check if a target was created
       const targetCreated = await Promise.race([
-        pages[1].getByTestId('target-icon').waitFor({ timeout: 5000 })
+        pages[1].getByRole('img', { name: /Cible/ }).waitFor({ timeout: 5000 })
           .then(() => true)
           .catch(() => false),
         Promise.resolve(false)
@@ -156,7 +178,7 @@ test.describe('Target Logic E2E Tests', () => {
       if (targetCreated) {
         // Verify target icon appears for all players
         for (const page of pages) {
-          await expect(page.getByTestId('target-icon')).toBeVisible();
+          await expect(page.getByRole('img', { name: /Cible/ })).toBeVisible();
         }
 
         // Third round: Player 3 answers incorrectly and tries to shoot target
@@ -164,13 +186,13 @@ test.describe('Target Logic E2E Tests', () => {
         await handlePenalty(pages[2], true);
         
         // Verify target shooting mechanics
-        const canShootTarget = await pages[2].getByTestId('shoot-target-button').isVisible();
+        const canShootTarget = await pages[2].getByRole('button', { name: /Tirer/ }).isVisible();
         if (canShootTarget) {
-          await pages[2].getByTestId('shoot-target-button').click();
+          await pages[2].getByRole('button', { name: /Tirer/ }).click();
           
           // Verify target lost points
           const targetPlayer = pages.find(async (page) => 
-            await page.getByTestId('target-icon').isVisible()
+            await page.getByRole('img', { name: /Cible/ }).isVisible()
           );
           if (targetPlayer) {
             await expect(targetPlayer.getByTestId('player-score')).toHaveText('6');
@@ -182,7 +204,7 @@ test.describe('Target Logic E2E Tests', () => {
       for (let i = 0; i < 3; i++) {
         const currentPlayer = pages[i % 4];
         await answerQuestion(currentPlayer, Math.random() > 0.5);
-        if (await currentPlayer.getByTestId('penalty-choice').isVisible()) {
+        if (await currentPlayer.getByRole('heading', { name: /Pénalité/ }).isVisible()) {
           await handlePenalty(currentPlayer, Math.random() > 0.5);
         }
       }
