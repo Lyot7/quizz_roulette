@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   title: 'Roulette Russe',
   description: 'Jeu de roulette russe en ligne',
   icons: {
-    icon: '/icons/favicon.ico',
-    apple: '/icons/apple-touch-icon.png',
+    icon: '/icons/favicon-for-public/web-app-manifest-192x192.png',
+    apple: '/icons/favicon-for-public/web-app-manifest-192x192.png',
   },
   manifest: '/manifest.json',
 };
@@ -24,8 +24,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#2563eb" />
-        <link rel="icon" href="/icons/favicon.ico" />
-        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" href="/icons/favicon-for-public/web-app-manifest-192x192.png" />
+        <link rel="apple-touch-icon" href="/icons/favicon-for-public/web-app-manifest-192x192.png" />
       </head>
       <body className="bg-neutral-50 min-h-screen">
         <SocketProvider>

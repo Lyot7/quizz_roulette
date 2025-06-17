@@ -4,14 +4,20 @@ import { Server } from 'socket.io';
 import path from 'path';
 import { RoomService } from './services/roomService';
 import { registerGameHandlers } from './controllers/gameController';
+import cors from 'cors';
 
 const app = express();
 const server = http.createServer(app);
 
-const isDevelopment = process.env.NODE_ENV === 'development';
-const allowedOrigins = isDevelopment 
-  ? ['http://localhost:3000'] 
-  : ['https://roulette-next.xyz-agency.com'];
+// Mode par défaut : production. Pour le dev, décommente la ligne suivante si besoin.
+// const isDevelopment = true;
+const allowedOrigin = 'https://roulette-next.xyz-agency.com';
+
+const corsOptions = {
+  origin: allowedOrigin,
+  credentials: true,
+};
+app.use(cors(corsOptions));
 
 // Middleware pour les headers de sécurité
 app.use((req, res, next) => {
@@ -48,7 +54,7 @@ app.get('/health', (req, res) => {
 });
 
 // --- SERVE NEXT.JS BUILD EN PRODUCTION ---
-if (!isDevelopment) {
+{
   const clientBuildPath = path.resolve(__dirname, '../../client/.next');
   const clientPublicPath = path.resolve(__dirname, '../../client/public');
 
@@ -89,7 +95,7 @@ if (!isDevelopment) {
 
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: allowedOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization']
@@ -132,11 +138,11 @@ io.on('connection', (socket) => {
 const roomService = new RoomService();
 registerGameHandlers(io, roomService);
 
-const PORT = process.env.PORT || 4000;
-server.listen(Number(PORT), '0.0.0.0', () => {
+const PORT = 4000;
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Socket.IO server running on port ${PORT}`);
-  console.log(`Environment: ${isDevelopment ? 'Development' : 'Production'}`);
-  console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
+  console.log('Environment: Production (forced)');
+  console.log(`Allowed origins: ${allowedOrigin}`);
   console.log(`WebSocket path: /socket.io/`);
   console.log(`Transports: websocket, polling`);
   console.log(`Server listening on all interfaces (0.0.0.0)`);
