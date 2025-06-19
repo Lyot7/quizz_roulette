@@ -70,8 +70,22 @@ app.get('/health', (req, res) => {
 
 // --- SERVE NEXT.JS BUILD EN PRODUCTION ---
 {
-  const clientBuildPath = path.resolve(__dirname, '../../client/.next');
-  const clientPublicPath = path.resolve(__dirname, '../../client/public');
+  const rootDir = path.resolve(__dirname, '../..');
+  const clientBuildPath = path.join(rootDir, 'client/.next');
+  const clientPublicPath = path.join(rootDir, 'client/public');
+
+  // Log des chemins pour debug
+  console.log('Root directory:', rootDir);
+  console.log('Client build path:', clientBuildPath);
+  console.log('Client public path:', clientPublicPath);
+  
+  // Vérifie si les dossiers existent
+  if (!require('fs').existsSync(clientBuildPath)) {
+    console.error('Client build directory not found:', clientBuildPath);
+  }
+  if (!require('fs').existsSync(clientPublicPath)) {
+    console.error('Client public directory not found:', clientPublicPath);
+  }
 
   // Sert les assets statiques Next.js
   app.use('/_next', express.static(path.join(clientBuildPath, 'static')));
@@ -159,7 +173,7 @@ io.on('connection', (socket) => {
 const roomService = new RoomService();
 registerGameHandlers(io, roomService);
 
-const PORT = 4000;
+const PORT = Number(process.env.PORT) || 4000;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Socket.IO server running on port ${PORT}`);
   console.log('Environment: Production (forced)');
