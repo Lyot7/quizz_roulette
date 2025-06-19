@@ -1,8 +1,8 @@
 "use client";
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@components/Button';
-import { WebcamCapture } from '@components/WebcamCapture';
+import { Button } from '@/components/Button';
+import { WebcamCapture } from '@/components/WebcamCapture';
 import { useSocket } from '@hooks/useSocket';
 import type { Player } from '@/types';
 

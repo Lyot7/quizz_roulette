@@ -1,13 +1,10 @@
 "use client";
-import { useEffect, useState, useRef, useMemo } from 'react';
-import { useSocket } from '@hooks/useSocket';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-// @ts-ignore
-import type { Player, PlayerRoundResult } from '@/types/game';
-// @ts-ignore
-import type { Question } from '@/types/quiz';
-import { QuestionComponent } from '@components/Question';
-import { Button } from '@components/Button';
+import { useSocket } from '@hooks/useSocket';
+import type { Player, Question, PlayerRoundResult } from '@/types';
+import { QuestionComponent } from '@/components/Question';
+import { Button } from '@/components/Button';
 import { FaCrosshairs } from 'react-icons/fa';
 
 // Fonction utilitaire pour générer un CSV à partir d'un tableau d'objets
@@ -348,12 +345,10 @@ export default function RoomPage() {
                       {availableTargets.length > 0 && !hasShotTarget && !roundResults.some(r => r.id === myId) && (
                         <div className="flex flex-col gap-2">
                           {availableTargets.map(target => {
-                            const targetRound = roundResults.find(r => r.id === target.id)?.targetRound;
                             // Vérifier que :
-                            // 1. On a un targetRound valide
-                            // 2. Le round actuel est strictement supérieur au round où la cible a été révélée
-                            // 3. Le round actuel n'est pas le round de révélation
-                            const canShoot = targetRound !== undefined && 
+                            // 1. Le round actuel est strictement supérieur au round où la cible a été révélée
+                            // 2. Le round actuel n'est pas le round de révélation
+                            const canShoot = targetRound !== null && 
                                             currentQuestion?.index > targetRound && 
                                             currentQuestion?.index !== targetRound;
                             
@@ -446,11 +441,9 @@ export default function RoomPage() {
                           ? 'Bonne réponse'
                           : result.isTarget
                             ? 'Cible !'
-                            : result.shotTargetThisRound
-                              ? `A tiré sur ${room.players.find(p => p.isTarget)?.name || 'la cible'}`
-                              : (result.pointsAfter < result.pointsBefore)
-                                ? 'Mauvaise réponse'
-                                : result.rouletteResult || 'Roulette : rien ne se passe'}
+                            : (result.pointsAfter < result.pointsBefore)
+                              ? 'Mauvaise réponse'
+                              : result.rouletteResult || 'Roulette : rien ne se passe'}
                       </span>
                       <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                     </>

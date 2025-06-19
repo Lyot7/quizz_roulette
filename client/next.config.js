@@ -13,8 +13,43 @@ const nextConfig = {
   images: {
     domains: ['roulette-next.xyz-agency.com'],
   },
-  // Assurez-vous que les source maps sont générées en production
-  productionBrowserSourceMaps: true,
+  // Désactiver les source maps en production pour éviter les erreurs 404
+  productionBrowserSourceMaps: false,
+  // Configuration des headers de sécurité
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: https:",
+              "font-src 'self'",
+              "connect-src 'self' ws: wss:",
+              "manifest-src 'self'",
+              "worker-src 'self' blob:",
+            ].join('; '),
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 module.exports = withPWA(nextConfig); 
