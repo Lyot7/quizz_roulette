@@ -10,12 +10,12 @@ export interface Player {
 }
 
 export interface PlayerStats {
-  goodAnswers: number;
-  badAnswers: number;
-  pointsGained: number;
-  pointsLost: number;
-  survivalRound: number;
-  pointsGivenToTargets: number;
+  correctAnswers: number;
+  totalAnswers: number;
+  averageTimeToAnswer: number;
+  totalPoints: number;
+  targetedCount: number;
+  survivedTargets: number;
 }
 
 export interface Room {
@@ -35,9 +35,16 @@ export interface Room {
 }
 
 export interface GameState {
-  room: Room;
-  currentPlayerId: string;
-  quizFinished: boolean;
+  status: 'waiting' | 'starting' | 'in_progress' | 'ended';
+  currentQuestion?: Question;
+  currentRound: number;
+  totalRounds: number;
+  roundResults: RoundResult[];
+  targetId?: string;
+  rouletteResult?: number;
+  winners?: string[];
+  startTime?: number;
+  endTime?: number;
 }
 
 /**
@@ -61,4 +68,58 @@ export interface PlayerRoundResult {
 export interface RoundResults {
   questionIndex: number;
   results: PlayerRoundResult[];
+}
+
+// Types pour les questions
+export interface Question {
+  id: string;
+  text: string;
+  options: string[];
+  correctAnswer: string;
+  category?: string;
+  difficulty?: 'easy' | 'medium' | 'hard';
+  timeLimit?: number;
+  // Properties expected by the client
+  question: string;
+  answers: Array<{ text: string; correct: boolean }>;
+  type: 'single' | 'multiple';
+}
+
+// Types pour les réponses
+export interface Answer {
+  questionId: string;
+  playerId: string;
+  selectedOption: string;
+  timeToAnswer?: number;
+}
+
+// Types pour les résultats
+export interface RoundResult {
+  questionId: string;
+  playerId: string;
+  correct: boolean;
+  points: number;
+  timeToAnswer?: number;
+}
+
+// Types pour les événements de jeu
+export type GameEvent = 
+  | { type: 'GAME_STARTED'; payload: { firstQuestion: Question } }
+  | { type: 'QUESTION_STARTED'; payload: { question: Question } }
+  | { type: 'ANSWER_SUBMITTED'; payload: Answer }
+  | { type: 'ROUND_ENDED'; payload: { results: RoundResult[] } }
+  | { type: 'TARGET_REVEALED'; payload: { targetId: string } }
+  | { type: 'ROULETTE_RESULT'; payload: { result: number } }
+  | { type: 'GAME_ENDED'; payload: { winners: string[] } };
+
+// Types pour les options de configuration du jeu
+export interface GameConfig {
+  maxPlayers: number;
+  minPlayers: number;
+  startingPoints: number;
+  maxRounds: number;
+  timePerQuestion: number;
+  categories?: string[];
+  difficulty?: 'easy' | 'medium' | 'hard';
+  rouletteOptions: number[];
 } 

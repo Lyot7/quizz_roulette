@@ -1,6 +1,7 @@
 import '../styles/globals.css';
 import type { ReactNode } from 'react';
 import { SocketProvider } from '@/context/SocketContext';
+import { ToastProvider } from '@/components/Toast';
 import NetworkStatusHandler from './NetworkStatusHandler';
 import RegisterServiceWorker from '@/components/RegisterServiceWorker';
 import type { Metadata } from 'next';
@@ -9,8 +10,8 @@ import { Inter } from 'next/font/google';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Roulette Russe',
-  description: 'Jeu de roulette russe en ligne',
+  title: 'Roulette Russe Quiz',
+  description: 'Un quiz multijoueur avec une touche de roulette russe',
   icons: {
     icon: '/favicon.ico',
     apple: '/icons/favicon-for-public/web-app-manifest-192x192.png',
@@ -28,11 +29,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="apple-touch-icon" href="/icons/favicon-for-public/web-app-manifest-192x192.png" />
       </head>
       <body className="bg-neutral-50 min-h-screen">
-        <SocketProvider>
-          <NetworkStatusHandler />
-          {children}
-          <RegisterServiceWorker />
-        </SocketProvider>
+        <ToastProvider>
+          <SocketProvider>
+            <NetworkStatusHandler />
+            {children}
+            <RegisterServiceWorker />
+          </SocketProvider>
+        </ToastProvider>
       </body>
     </html>
   );

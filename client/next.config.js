@@ -7,13 +7,17 @@ const withPWA = require('next-pwa')({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  output: 'standalone',
+  // Configuration des assets statiques
+  assetPrefix: process.env.NODE_ENV === 'production' ? 'https://roulette-next.xyz-agency.com' : '',
+  // Configuration des images
   images: {
     domains: ['roulette-next.xyz-agency.com'],
+    unoptimized: process.env.NODE_ENV === 'production',
   },
-  // Désactiver les source maps en production pour éviter les erreurs 404
+  // Désactiver les source maps en production
   productionBrowserSourceMaps: false,
   // Configuration des headers de sécurité
   async headers() {
