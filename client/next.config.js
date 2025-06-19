@@ -10,7 +10,6 @@ const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
-  swcMinify: true,
   images: {
     domains: ['roulette-next.xyz-agency.com'],
   },

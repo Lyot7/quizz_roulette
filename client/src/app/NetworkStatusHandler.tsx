@@ -10,25 +10,30 @@ export default function NetworkStatusHandler() {
 
   useEffect(() => {
     // Mémorise le dernier pathname en ligne (hors /offline)
-    if (pathname !== "/offline") {
+    if (pathname && pathname !== "/offline") {
       lastOnlinePath.current = pathname;
     }
+    
     function handleOnline() {
       if (pathname === "/offline") {
-        router.replace(lastOnlinePath.current || "/");
+        router.replace(lastOnlinePath.current);
       }
     }
+    
     function handleOffline() {
-      if (pathname !== "/offline") {
+      if (pathname && pathname !== "/offline") {
         router.replace("/offline");
       }
     }
+    
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    
     // Vérification immédiate à l'ouverture
-    if (!navigator.onLine && pathname !== "/offline") {
+    if (!navigator.onLine && pathname && pathname !== "/offline") {
       router.replace("/offline");
     }
+    
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);

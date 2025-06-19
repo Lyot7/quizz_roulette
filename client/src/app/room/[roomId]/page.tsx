@@ -51,7 +51,8 @@ function exportStatsToCSV(data: any[], filename = 'stats.csv') {
 }
 
 export default function RoomPage() {
-  const { roomId } = useParams<{ roomId: string }>();
+  const params = useParams<{ roomId: string }>();
+  const roomId = params?.roomId;
   const { socket } = useSocket();
   const router = useRouter();
   const [room, setRoom] = useState<{ players: Player[]; masterId: string; started: boolean; id: string } | null>(null);
