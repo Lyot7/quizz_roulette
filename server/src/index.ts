@@ -107,16 +107,48 @@ app.get('/health', (req, res) => {
 
   // Catch-all : renvoie index.html pour le routing Next.js
   app.get('*', (req, res) => {
-    const filePath = path.join(clientBuildPath, 'server/app/page.html');
+    // Essayer de servir le fichier HTML correspondant à la route
+    let filePath;
+    
+    if (req.path === '/') {
+      // Page d'accueil
+      filePath = path.join(clientBuildPath, 'server/app/index.html');
+    } else {
+      // Autres pages - Next.js 15 génère les fichiers directement dans server/app/
+      const routePath = req.path.replace(/^\//, ''); // Enlever le slash initial
+      filePath = path.join(clientBuildPath, 'server/app', `${routePath}.html`);
+    }
+    
     console.log('Attempting to serve:', filePath);
     
     // Vérifie si le fichier existe
     if (require('fs').existsSync(filePath)) {
       res.sendFile(filePath);
     } else {
-      console.error('File not found:', filePath);
-      // Fallback vers le fichier index.html dans le dossier public
-      res.sendFile(path.join(clientPublicPath, 'index.html'));
+      // Fallback : essayer le fichier index.html dans le dossier public
+      const fallbackPath = path.join(clientPublicPath, 'index.html');
+      console.log('File not found, trying fallback:', fallbackPath);
+      
+      if (require('fs').existsSync(fallbackPath)) {
+        res.sendFile(fallbackPath);
+      } else {
+        // Dernier fallback : renvoyer une page d'erreur simple
+        console.error('No fallback file found');
+        res.status(404).send(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>Page non trouvée</title>
+              <meta charset="utf-8">
+            </head>
+            <body>
+              <h1>Page non trouvée</h1>
+              <p>La page demandée n'existe pas.</p>
+              <a href="/">Retour à l'accueil</a>
+            </body>
+          </html>
+        `);
+      }
     }
   });
 }
