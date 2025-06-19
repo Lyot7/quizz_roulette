@@ -11,6 +11,21 @@ alwaysApply: true
 - Pas de base de données : les questions sont stockées côté front (JSON)
 - Gestion temps réel via WebSocket (Socket.IO)
 
+## Déploiement et production
+- **Hébergement** : Projet d'école hébergé par le formateur avec Coolify
+- **URL de production** : https://roulette-next.xyz-agency.com/
+- **Accès limité** : Pas d'accès aux logs d'erreurs en production
+- **Vigilance requise** : Redoubler d'attention sur les builds et configurations
+- **Bonnes pratiques de déploiement** :
+  - Tester localement avant chaque déploiement
+  - Vérifier que les builds passent sans erreur
+  - S'assurer que les variables d'environnement sont correctement configurées
+  - Implémenter une gestion d'erreurs robuste côté client
+  - Ajouter des fallbacks pour les cas d'erreur
+  - Utiliser des try-catch appropriés
+  - Logging côté client pour le debugging
+  - Validation stricte des données reçues du serveur
+
 ## Règles du jeu (rappel)
 - Chaque joueur commence à 7 points
 - À chaque question :
