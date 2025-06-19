@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import path from 'path';
@@ -11,13 +11,28 @@ const server = http.createServer(app);
 
 // Mode par défaut : production. Pour le dev, décommente la ligne suivante si besoin.
 // const isDevelopment = true;
-const allowedOrigin = 'https://roulette-next.xyz-agency.com';
 
-const corsOptions = {
-  origin: allowedOrigin,
+// Détection dynamique de l'origine autorisée (local ou prod)
+function getAllowedOrigin(req: any) {
+  const origin = req.headers.origin;
+  if (origin && origin.includes('localhost:3000')) {
+    return 'http://localhost:3000';
+  }
+  return 'https://roulette-next.xyz-agency.com';
+}
+
+// Middleware CORS dynamique
+app.use(cors({
+  origin: (origin, callback) => {
+    const allowedOrigin = origin && origin.includes('localhost:3000')
+      ? 'http://localhost:3000'
+      : 'https://roulette-next.xyz-agency.com';
+    callback(null, allowedOrigin);
+  },
   credentials: true,
-};
-app.use(cors(corsOptions));
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 
 // Middleware pour les headers de sécurité
 app.use((req, res, next) => {
@@ -95,7 +110,13 @@ app.get('/health', (req, res) => {
 
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigin,
+    origin: (origin, callback) => {
+      if (!origin || origin.includes('localhost:3000')) {
+        callback(null, 'http://localhost:3000');
+      } else {
+        callback(null, 'https://roulette-next.xyz-agency.com');
+      }
+    },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization']
@@ -142,7 +163,6 @@ const PORT = 4000;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Socket.IO server running on port ${PORT}`);
   console.log('Environment: Production (forced)');
-  console.log(`Allowed origins: ${allowedOrigin}`);
   console.log(`WebSocket path: /socket.io/`);
   console.log(`Transports: websocket, polling`);
   console.log(`Server listening on all interfaces (0.0.0.0)`);
