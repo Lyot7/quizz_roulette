@@ -15,7 +15,7 @@ const getSocketUrl = () => {
   return 'ws://localhost:4000';
 };
 
-export const SOCKET_URL = getSocketUrl();
+export const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
 
 // Configuration de l'application
 export const APP_CONFIG = {

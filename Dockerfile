@@ -1,63 +1,52 @@
-# Dockerfile pour le déploiement de l'application Roulette Russe Quiz
-
 # Étape 1: Build du client Next.js
 FROM node:18-alpine AS client-builder
-WORKDIR /app
-COPY package*.json ./
-COPY client/package*.json ./client/
-COPY server/package*.json ./server/
-RUN npm ci --only=production
-
-# Copier le code source
-COPY . .
-
-# Build du client
 WORKDIR /app/client
+COPY client/package*.json ./
+RUN npm install --ignore-scripts
+COPY client ./
+COPY types /app/types
+COPY tsconfig.root.json /app/
 RUN npm run build
 
 # Étape 2: Build du serveur
 FROM node:18-alpine AS server-builder
-WORKDIR /app
-COPY package*.json ./
-COPY server/package*.json ./server/
-RUN npm ci
-
-# Copier le code source
-COPY . .
-
-# Build du serveur
 WORKDIR /app/server
+COPY server/package*.json ./
+RUN npm install --ignore-scripts
+COPY server ./
+COPY types /app/types
+COPY tsconfig.root.json /app/
 RUN npm run build
 
 # Étape 3: Image de production
 FROM node:18-alpine AS production
 WORKDIR /app
 
-# Installer les dépendances de production
+# Copier le package.json racine
 COPY package*.json ./
-COPY server/package*.json ./server/
-RUN npm ci --only=production
+
+# Installer les dépendances de production
+RUN npm ci --omit=dev
 
 # Copier les builds
 COPY --from=client-builder /app/client/.next ./client/.next
 COPY --from=client-builder /app/client/public ./client/public
-COPY --from=server-builder /app/server/dist ./server/dist
-
-# Copier les fichiers de configuration
 COPY --from=client-builder /app/client/next.config.js ./client/
 COPY --from=client-builder /app/client/tailwind.config.js ./client/
 COPY --from=client-builder /app/client/postcss.config.js ./client/
 COPY --from=client-builder /app/client/tsconfig.json ./client/
-
-# Copier les types partagés
-COPY --from=client-builder /app/types ./types
-
-# Exposer le port
-EXPOSE 4000
+COPY --from=client-builder /app/client/node_modules ./client/node_modules
+COPY --from=server-builder /app/server/dist ./server/dist
+COPY --from=server-builder /app/server/node_modules ./server/node_modules
+COPY --from=server-builder /app/types ./types
 
 # Variables d'environnement
 ENV NODE_ENV=production
 ENV PORT=4000
+ENV NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+
+# Expose le port 4000
+EXPOSE 4000
 
 # Commande de démarrage
-CMD ["npm", "start"] 
+CMD ["node", "server/dist/index.js"]
