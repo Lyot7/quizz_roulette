@@ -71,7 +71,7 @@ app.prepare().then(() => {
     
     // CSP header adaptatif selon l'environnement
     const csp = dev 
-      ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://localhost:*; manifest-src 'self'; worker-src 'self' blob:;"
+      ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://localhost:* ws://localhost:*; manifest-src 'self'; worker-src 'self' blob:;"
       : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://roulette-next.xyz-agency.com; manifest-src 'self'; worker-src 'self' blob:;";
     
     res.setHeader('Content-Security-Policy', csp);
@@ -104,7 +104,7 @@ app.prepare().then(() => {
       allowedHeaders: ['Content-Type', 'Authorization']
     },
     path: '/socket.io/',
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     pingTimeout: 60000,
     pingInterval: 25000,
     connectTimeout: 45000,
@@ -121,6 +121,10 @@ app.prepare().then(() => {
       threshold: 2048
     }
   });
+
+  // Fix MaxListenersExceededWarning
+  server.setMaxListeners(20);
+  io.setMaxListeners(20);
 
   io.on('connection', (socket) => {
     log('info', `Client connected: ${socket.id} from ${socket.handshake.headers.origin}`);

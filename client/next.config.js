@@ -33,7 +33,9 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https: blob:",
               "font-src 'self' data:",
-              "connect-src 'self' ws: wss: https:",
+              process.env.NODE_ENV === 'development' 
+                ? "connect-src 'self' http://localhost:* ws://localhost:* wss: https:"
+                : "connect-src 'self' ws: wss: https:",
               "manifest-src 'self'",
               "worker-src 'self' blob:",
               "object-src 'none'",

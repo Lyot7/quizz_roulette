@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/Button';
 import { WebcamCapture } from '@/components/WebcamCapture';
 import { useSocket } from '@hooks/useSocket';
-import type { Player } from '@/types';
+import type { CreatePlayerData } from '@/types';
 
 export default function CreateGame() {
   const [pseudo, setPseudo] = useState('');
@@ -16,7 +16,7 @@ export default function CreateGame() {
   const handleCreateRoom = () => {
     if (!pseudo || !socket || !socket.emit) return;
     setLoading(true);
-    const player: Partial<Player> = {
+    const player: CreatePlayerData = {
       name: pseudo,
       photoUrl: photo || undefined,
     };
@@ -42,7 +42,7 @@ export default function CreateGame() {
           />
           <label className="font-medium text-neutral-700 mt-4">Photo de profil (optionnel)</label>
           <WebcamCapture onCapture={setPhoto} onSkip={() => setPhoto(null)} />
-          <Button className="mt-6 w-full" onClick={handleCreateRoom} loading={loading} disabled={!pseudo}>
+          <Button className="mt-6 w-full" onClick={handleCreateRoom} loading={loading} disabled={!pseudo || !socket}>
             Créer la partie
           </Button>
         </div>

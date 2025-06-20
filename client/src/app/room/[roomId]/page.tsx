@@ -308,7 +308,7 @@ export default function RoomPage() {
                   if (!socket || !socket.emit) return;
                   setAnswered(true);
                   if (timerRef.current) clearInterval(timerRef.current);
-                  socket.emit('answer_question', room.id, selected, (result: { correct: boolean; points: number; error?: string }) => {
+                  socket.emit('answer_question', room.id, selected.map(String), (result: { correct: boolean; points: number; error?: string }) => {
                     setLastResult(result);
                     // Ici, on attendra l'event 'round_results' pour passer à la phase résultats
                   });

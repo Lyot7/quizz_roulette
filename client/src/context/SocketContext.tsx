@@ -1,63 +1,53 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { SOCKET_URL } from "../config/env";
 import type { ClientToServerEvents, ServerToClientEvents } from "../../../types/socket";
 
 interface SocketContextType {
-  socket: Socket<ServerToClientEvents, ClientToServerEvents>;
+  socket: Socket<ServerToClientEvents, ClientToServerEvents> | null;
+  connected: boolean;
 }
 
 const SocketContext = createContext<SocketContextType | null>(null);
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-  const socket = useMemo(() => {
-    const socket = io(SOCKET_URL, {
-      autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
-    });
-
-    return socket;
-  }, []);
+  const [connected, setConnected] = useState(false);
+  const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
 
   useEffect(() => {
-    const handleConnect = () => {
-      console.log('🔌 Socket connected');
-    };
+    // Only run on client
+    if (!socketRef.current) {
+      socketRef.current = io(SOCKET_URL, {
+        autoConnect: true,
+        reconnection: true,
+        reconnectionAttempts: 3,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 3000,
+        timeout: 5000,
+        transports: ['polling', 'websocket'],
+        forceNew: true,
+        upgrade: true,
+      });
+    }
+    const socket = socketRef.current;
 
-    const handleDisconnect = (reason: string) => {
-      console.log('🔌 Socket disconnected:', reason);
-    };
-
-    const handleError = (error: Error) => {
-      console.error('🔌 Socket error:', error);
-    };
-
-    const handleConnectError = (error: Error) => {
-      console.error('🔌 Socket connection error:', error);
-    };
+    const handleConnect = () => setConnected(true);
+    const handleDisconnect = () => setConnected(false);
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
-    socket.on('error', handleError);
-    socket.on('connect_error', handleConnectError);
 
     return () => {
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
-      socket.off('error', handleError);
-      socket.off('connect_error', handleConnectError);
       socket.disconnect();
     };
-  }, [socket]);
+  }, []);
 
   return (
-    <SocketContext.Provider value={{ socket }}>
+    <SocketContext.Provider value={{ socket: socketRef.current, connected }}>
       {children}
     </SocketContext.Provider>
   );

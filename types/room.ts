@@ -1,17 +1,4 @@
-export type PlayerStatus = 'waiting' | 'ready' | 'playing' | 'eliminated';
-
-export interface Player {
-  id: string;
-  name: string;
-  photoUrl?: string;
-  score: number;
-  status: PlayerStatus;
-  isTarget?: boolean;
-  lastAnswer?: {
-    correct: boolean;
-    timestamp: number;
-  };
-}
+import type { Player } from './game';
 
 export interface Room {
   id: string;

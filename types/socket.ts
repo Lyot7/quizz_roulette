@@ -1,38 +1,37 @@
-import type { Room, RoomSummary, Player, RoomEvent } from './room';
+import type { Room, RoomSummary, RoomEvent } from './room';
+import type { Player } from './game';
 import type { Question, Answer } from './game';
+
+// Type for player data when creating a room (client only provides basic info)
+export interface CreatePlayerData {
+  name: string;
+  photoUrl?: string;
+}
 
 // Événements envoyés du client vers le serveur
 export interface ClientToServerEvents {
   // Gestion des rooms
-  'room:create': (roomName: string, callback: (error?: string) => void) => void;
-  'room:join': (roomId: string, player: Player, callback: (error?: string) => void) => void;
-  'room:leave': (callback: (error?: string) => void) => void;
-  'room:start': (callback: (error?: string) => void) => void;
-  'room:fetch': (callback: (rooms: RoomSummary[], error?: string) => void) => void;
+  'create_room': (player: CreatePlayerData, callback: (roomId: string) => void) => void;
+  'join_room': (roomId: string, player: CreatePlayerData, callback: (success: boolean) => void) => void;
+  'leave_room': (roomId: string, callback?: () => void) => void;
+  'start_game': (roomId: string) => void;
+  'get_players': (roomId: string) => void;
 
   // Gestion du jeu
-  'game:answer': (answer: Answer, callback: (error?: string) => void) => void;
-  'game:target': (playerId: string, callback: (error?: string) => void) => void;
-  'game:ready': (callback: (error?: string) => void) => void;
-  'game:roulette': (callback: (error?: string) => void) => void;
+  'answer_question': (roomId: string, selected: string[], callback: (result: { correct: boolean; points: number; error?: string }) => void) => void;
+  'roulette_choice': (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (res: any) => void) => void;
 }
 
 // Événements envoyés du serveur vers le client
 export interface ServerToClientEvents {
   // Gestion des rooms
-  'room:updated': (room: Room) => void;
-  'room:deleted': (roomId: string) => void;
-  'room:created': (room: Room) => void;
-  'room:joined': (room: Room) => void;
-  'room:left': () => void;
+  'players_update': (room: { players: Player[]; masterId: string; started: boolean; id: string }) => void;
+  'room_closed': () => void;
 
   // Gestion du jeu
-  'game:started': (question: Question) => void;
-  'game:question': (question: Question) => void;
-  'game:answer': (playerId: string, correct: boolean) => void;
-  'game:target': (targetId: string) => void;
-  'game:roulette': (result: number) => void;
-  'game:over': (winners: Player[]) => void;
+  'question': (data: { question: Question; index: number; total: number }) => void;
+  'game_over': (data: { reason: string; winner?: Player }) => void;
+  'round_results': (data: { results: any[] }) => void;
 
   // Gestion des erreurs et état
   'error': (error: Error) => void;

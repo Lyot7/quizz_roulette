@@ -1,4 +1,4 @@
-import { withRetry, createRetryable } from '@/utils/retry';
+import { withRetry, createRetryable } from '../../client/src/utils/retry';
 
 describe('Retry System', () => {
   beforeEach(() => {

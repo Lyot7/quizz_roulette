@@ -88,5 +88,5 @@ export function createRetryable<T extends (...args: any[]) => Promise<any>>(
 ): T {
   return ((...args: Parameters<T>): ReturnType<T> => {
     return withRetry(() => fn(...args), options) as ReturnType<T>;
-  }) as T;
+  }) as unknown as T;
 } 
