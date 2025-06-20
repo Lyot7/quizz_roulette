@@ -4,9 +4,29 @@ import { RoomService } from '../services/roomService';
 import type { Player, PlayerRoundResult } from '@/types/game';
 import questions from '../data/questions.json';
 import { Question } from '../../../types/quiz';
+import { RoomSummary } from '../../../types/room';
 import { shuffle } from '../utils/shuffle';
 
 export function registerGameHandlers(io: Server, roomService: RoomService) {
+  // Fonction pour émettre la liste des rooms disponibles à tous les clients
+  const emitAvailableRoomsUpdate = () => {
+    console.log('[Server] emitAvailableRoomsUpdate called');
+    const roomsMap = roomService.getAllRooms();
+    console.log('[Server] All rooms in update:', Array.from(roomsMap.values()).map((r: any) => ({ id: r.id, started: r.started, players: r.players.length })));
+    
+    const availableRooms: RoomSummary[] = Array.from(roomsMap.values())
+      .filter((room: any) => !room.started && room.players.length > 0 && room.players.length < 10)
+      .map((room: any) => ({
+        id: room.id,
+        players: room.players.length,
+        maxPlayers: 10,
+        status: room.started ? 'playing' : 'waiting'
+      }));
+    
+    console.log('[Server] Emitting available_rooms_update:', availableRooms);
+    io.emit('available_rooms_update', availableRooms);
+  };
+
   io.on('connection', (socket: Socket) => {
     socket.on('create_room', (player: Partial<Player>, callback: (roomId: string) => void) => {
       const room = roomService.createRoom(socket.id);
@@ -39,7 +59,25 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       socket.join(room.id);
       callback(room.id);
       // Notifier tous les clients de la nouvelle liste de rooms
-      io.emit('rooms_update', roomService.listOpenRooms());
+      emitAvailableRoomsUpdate();
+    });
+
+    socket.on('get_available_rooms', (callback: (rooms: RoomSummary[]) => void) => {
+      console.log('[Server] get_available_rooms requested by', socket.id);
+      const roomsMap = roomService.getAllRooms();
+      console.log('[Server] All rooms:', Array.from(roomsMap.values()).map((r: any) => ({ id: r.id, started: r.started, players: r.players.length })));
+      
+      const availableRooms: RoomSummary[] = Array.from(roomsMap.values())
+        .filter((room: any) => !room.started && room.players.length > 0 && room.players.length < 10)
+        .map((room: any) => ({
+          id: room.id,
+          players: room.players.length,
+          maxPlayers: 10,
+          status: room.started ? 'playing' : 'waiting'
+        }));
+      
+      console.log('[Server] Available rooms:', availableRooms);
+      callback(availableRooms);
     });
 
     socket.on('get_players', (roomId: string) => {
@@ -92,7 +130,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         id: room.id,
       });
       callback(true);
-      io.emit('rooms_update', roomService.listOpenRooms());
+      emitAvailableRoomsUpdate();
     });
 
     socket.on('start_game', (roomId: string) => {
@@ -113,7 +151,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       (room as any).questions = shuffledQuestions;
       console.log('[Server] Emitting question to room', roomId);
       emitQuestion(room, room.currentQuestionIndex);
-      io.emit('rooms_update', roomService.listOpenRooms());
+      emitAvailableRoomsUpdate();
     });
 
     // Au début de chaque question, stocke la liste des joueurs actifs
@@ -221,17 +259,20 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             } else {
               io.to(roomId).emit('game_over', { reason: 'no_more_questions', allPlayerStats: getAllPlayerStats(room) });
             }
+            emitAvailableRoomsUpdate();
             return;
           }
           // Fin de partie : un seul joueur actif (après reveal)
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
             io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
+            emitAvailableRoomsUpdate();
             return;
           } else if (stillActive.length === 0) {
             // Égalité : tous éliminés sur le même round
             const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
             io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
+            emitAvailableRoomsUpdate();
             return;
           }
           // Sinon, prochaine question
@@ -428,17 +469,20 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             } else {
               io.to(roomId).emit('game_over', { reason: 'no_more_questions', allPlayerStats: getAllPlayerStats(room) });
             }
+            emitAvailableRoomsUpdate();
             return;
           }
           // Fin de partie : un seul joueur actif (après reveal)
           const stillActive = room.players.filter(p => p.status === 'active');
           if (stillActive.length === 1) {
             io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
+            emitAvailableRoomsUpdate();
             return;
           } else if (stillActive.length === 0) {
             // Égalité : tous éliminés sur le même round
             const justEliminated = room.players.filter(p => p.status === 'eliminated' && p.points <= 0);
             io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map(p => p.name), allPlayerStats: getAllPlayerStats(room) });
+            emitAvailableRoomsUpdate();
             return;
           }
           // Sinon, prochaine question

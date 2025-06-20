@@ -47,6 +47,10 @@ COPY --from=server-builder /app/server/dist ./server/dist
 COPY --from=client-builder /app/client/next.config.js ./client/
 COPY --from=client-builder /app/client/tailwind.config.js ./client/
 COPY --from=client-builder /app/client/postcss.config.js ./client/
+COPY --from=client-builder /app/client/tsconfig.json ./client/
+
+# Copier les types partagés
+COPY --from=client-builder /app/types ./types
 
 # Exposer le port
 EXPOSE 4000

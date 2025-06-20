@@ -129,12 +129,27 @@ app.prepare().then(() => {
     });
   } else {
     // En production, servir les fichiers statiques de Next.js
-    expressApp.use(express.static(path.join(__dirname, '../../client/.next/standalone')));
-    expressApp.use(express.static(path.join(__dirname, '../../client/public')));
+    const clientPath = path.join(__dirname, '../../client');
+    const nextPath = path.join(clientPath, '.next');
+    const publicPath = path.join(clientPath, 'public');
     
-    // Route catch-all pour le SPA
+    // Servir les fichiers statiques de Next.js
+    expressApp.use(express.static(nextPath));
+    expressApp.use(express.static(publicPath));
+    
+    // Route catch-all pour le SPA - servir index.html
     expressApp.get('*', (req, res) => {
-      res.sendFile(path.join(__dirname, '../../client/.next/standalone/index.html'));
+      const indexPath = path.join(nextPath, 'server/app/index.html');
+      const fallbackPath = path.join(publicPath, 'index.html');
+      
+      // Essayer d'abord le fichier Next.js, puis le fallback
+      if (require('fs').existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else if (require('fs').existsSync(fallbackPath)) {
+        res.sendFile(fallbackPath);
+      } else {
+        res.status(404).send('Page not found');
+      }
     });
   }
 

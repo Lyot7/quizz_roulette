@@ -16,6 +16,7 @@ export interface ClientToServerEvents {
   'leave_room': (roomId: string, callback?: () => void) => void;
   'start_game': (roomId: string) => void;
   'get_players': (roomId: string) => void;
+  'get_available_rooms': (callback: (rooms: RoomSummary[]) => void) => void;
 
   // Gestion du jeu
   'answer_question': (roomId: string, selected: string[], callback: (result: { correct: boolean; points: number; error?: string }) => void) => void;
@@ -27,6 +28,7 @@ export interface ServerToClientEvents {
   // Gestion des rooms
   'players_update': (room: { players: Player[]; masterId: string; started: boolean; id: string }) => void;
   'room_closed': () => void;
+  'available_rooms_update': (rooms: RoomSummary[]) => void;
 
   // Gestion du jeu
   'question': (data: { question: Question; index: number; total: number }) => void;
