@@ -151,6 +151,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         return;
       }
       const currentQuestion = questions[currentIndex];
+      if (!currentQuestion) {
+        callback({ correct: false, points: player.points, error: 'Question non trouvée.' });
+        return;
+      }
       // Vérifie la réponse
       const correctIndexes = currentQuestion.answers.map((a, i) => a.correct ? i : -1).filter(i => i !== -1);
       const isCorrect = correctIndexes.length === answerIndexes.length && correctIndexes.every(idx => answerIndexes.includes(idx));
@@ -160,10 +164,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       // MAJ stats : bonne/mauvaise réponse
       if (room.playerStats && room.playerStats[player.id]) {
         if (isCorrect) {
-          room.playerStats[player.id].correctAnswers++;
-          room.playerStats[player.id].totalAnswers++;
+          room.playerStats[player.id]!.correctAnswers++;
+          room.playerStats[player.id]!.totalAnswers++;
         } else {
-          room.playerStats[player.id].totalAnswers++;
+          room.playerStats[player.id]!.totalAnswers++;
         }
       }
       if (isCorrect) {
@@ -267,7 +271,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         room.answersGiven.push(player.id);
         // MAJ stats : mauvaise réponse et points perdus
         if (room.playerStats && room.playerStats[player.id]) {
-          room.playerStats[player.id].totalAnswers++;
+          room.playerStats[player.id]!.totalAnswers++;
         }
         checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
@@ -293,14 +297,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           case '-2':
             player.points -= 2;
             if (room.playerStats && room.playerStats[player.id]) {
-              room.playerStats[player.id].totalAnswers++;
+              room.playerStats[player.id]!.totalAnswers++;
             }
             rouletteResult = 'Tu perds 2 points !';
             break;
           case '-8':
             player.points -= 8;
             if (room.playerStats && room.playerStats[player.id]) {
-              room.playerStats[player.id].totalAnswers++;
+              room.playerStats[player.id]!.totalAnswers++;
             }
             rouletteResult = 'Tu perds 8 points !';
             break;
@@ -354,10 +358,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         room.answersGiven.push(player.id);
         // MAJ stats : points donnés à la cible
         if (room.playerStats && room.playerStats[player.id]) {
-          room.playerStats[player.id].targetedCount++;
+          room.playerStats[player.id]!.targetedCount++;
         }
         if (room.playerStats && room.playerStats[target.id]) {
-          room.playerStats[target.id].totalAnswers++;
+          room.playerStats[target.id]!.totalAnswers++;
         }
         // Flag pour le reveal : ce joueur a tiré sur la cible ce round
         (player as any)._shotTargetThisRound = true;

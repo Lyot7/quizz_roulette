@@ -1,4 +1,4 @@
-// Next.js config
+// Next.js config simplifiée
 
 const withPWA = require('next-pwa')({
   dest: 'public',
@@ -10,16 +10,13 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   output: 'standalone',
-  // Configuration des assets statiques
-  assetPrefix: process.env.NODE_ENV === 'production' ? 'https://roulette-next.xyz-agency.com' : '',
   // Configuration des images
   images: {
-    domains: ['roulette-next.xyz-agency.com'],
-    unoptimized: process.env.NODE_ENV === 'production',
+    unoptimized: true, // Simplifier pour éviter les problèmes de déploiement
   },
   // Désactiver les source maps en production
   productionBrowserSourceMaps: false,
-  // Configuration des headers de sécurité
+  // Configuration des headers de sécurité simplifiée
   async headers() {
     return [
       {
@@ -33,9 +30,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https: blob:",
               "font-src 'self' data:",
-              process.env.NODE_ENV === 'development' 
-                ? "connect-src 'self' http://localhost:* ws://localhost:* wss: https:"
-                : "connect-src 'self' ws: wss: https:",
+              "connect-src 'self' ws: wss: https:",
               "manifest-src 'self'",
               "worker-src 'self' blob:",
               "object-src 'none'",

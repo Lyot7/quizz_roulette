@@ -1,5 +1,17 @@
-// URL du serveur Socket.IO
-export const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000';
+// Configuration simplifiée sans variables d'environnement
+// URL du serveur Socket.IO - adaptée automatiquement selon l'environnement
+const getSocketUrl = () => {
+  if (typeof window !== 'undefined') {
+    // Côté client - utiliser la même origine que la page courante
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    return `${protocol}//${host}`;
+  }
+  // Côté serveur - fallback pour le développement
+  return 'ws://localhost:4000';
+};
+
+export const SOCKET_URL = getSocketUrl();
 
 // Configuration de l'application
 export const APP_CONFIG = {

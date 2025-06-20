@@ -1,7 +1,7 @@
 export type { Answer as GameAnswer } from './game';
 export type { Answer as QuizAnswer } from './quiz';
 export * from './game';
-export { Room as RoomDetails, RoomSummary, CreateRoomData, JoinRoomData, RoomResponse, RoomEvent } from './room';
+export type { Room as RoomDetails, RoomSummary, CreateRoomData, JoinRoomData, RoomResponse, RoomEvent } from './room';
 export * from './socket';
 
 // Types utilitaires

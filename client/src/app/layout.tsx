@@ -4,6 +4,7 @@ import { SocketProvider } from '@/context/SocketContext';
 import { ToastProvider } from '@/components/Toast';
 import NetworkStatusHandler from './NetworkStatusHandler';
 import RegisterServiceWorker from '@/components/RegisterServiceWorker';
+import ConnectionStatus from '@/components/ConnectionStatus';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ToastProvider>
           <SocketProvider>
             <NetworkStatusHandler />
+            <ConnectionStatus />
             {children}
             <RegisterServiceWorker />
           </SocketProvider>
