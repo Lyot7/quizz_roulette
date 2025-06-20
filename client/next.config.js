@@ -16,8 +16,10 @@ const nextConfig = {
   },
   // Désactiver les source maps en production
   productionBrowserSourceMaps: false,
-  // Configuration des headers de sécurité simplifiée
+  // Configuration des headers de sécurité adaptée selon l'environnement
   async headers() {
+    const isDev = process.env.NODE_ENV === 'development';
+    
     return [
       {
         source: '/(.*)',
@@ -30,7 +32,10 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https: blob:",
               "font-src 'self' data:",
-              "connect-src 'self' ws: wss: https:",
+              // En développement, permettre les connexions HTTP vers localhost
+              isDev 
+                ? "connect-src 'self' http://localhost:* ws://localhost:* wss: https:"
+                : "connect-src 'self' ws: wss: https:",
               "manifest-src 'self'",
               "worker-src 'self' blob:",
               "object-src 'none'",

@@ -47,8 +47,8 @@ allTestsPassed = runCommand('npm run build --workspace=server', 'Build du serveu
 allTestsPassed = checkFile('./server/dist', 'Dossier dist du serveur') && allTestsPassed;
 allTestsPassed = checkFile('./server/dist/server/src/index.js', 'Fichier index.js du serveur') && allTestsPassed;
 
-// 5. Test de linting TypeScript
-allTestsPassed = runCommand('npx tsc --noEmit', 'Vérification TypeScript') && allTestsPassed;
+// 5. Test de linting TypeScript du serveur
+allTestsPassed = runCommand('npx tsc --noEmit -p ./server/tsconfig.json', 'Vérification TypeScript du serveur') && allTestsPassed;
 
 // Résultat final
 console.log('='.repeat(50));

@@ -2,7 +2,11 @@
 // URL du serveur Socket.IO - adaptée automatiquement selon l'environnement
 const getSocketUrl = () => {
   if (typeof window !== 'undefined') {
-    // Côté client - utiliser la même origine que la page courante
+    // En développement local, toujours se connecter au port 4000
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'ws://localhost:4000';
+    }
+    // En production, utiliser la même origine que la page courante
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     return `${protocol}//${host}`;
