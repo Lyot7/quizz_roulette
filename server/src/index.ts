@@ -36,7 +36,7 @@ app.prepare().then(() => {
 
   // Middleware CORS simplifié
   expressApp.use(cors({
-    origin: dev ? ['http://localhost:3000'] : true, // En prod, accepter toutes les origines
+    origin: dev ? ['http://localhost:3000', 'http://localhost:4000'] : true, // En prod, accepter toutes les origines
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
@@ -74,7 +74,7 @@ app.prepare().then(() => {
   // Configuration Socket.IO simplifiée
   const io = new Server(server, {
     cors: {
-      origin: dev ? ['http://localhost:3000'] : true,
+      origin: dev ? ['http://localhost:3000', 'http://localhost:4000'] : true,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization']
@@ -133,20 +133,16 @@ app.prepare().then(() => {
     const nextPath = path.join(clientPath, '.next');
     const publicPath = path.join(clientPath, 'public');
     
-    // Servir les fichiers statiques de Next.js
-    expressApp.use(express.static(nextPath));
+    // Servir les fichiers statiques
     expressApp.use(express.static(publicPath));
+    expressApp.use('/_next', express.static(path.join(nextPath, 'static')));
     
     // Route catch-all pour le SPA - servir index.html
     expressApp.get('*', (req, res) => {
-      const indexPath = path.join(nextPath, 'server/app/index.html');
-      const fallbackPath = path.join(publicPath, 'index.html');
+      const indexPath = path.join(publicPath, 'index.html');
       
-      // Essayer d'abord le fichier Next.js, puis le fallback
       if (require('fs').existsSync(indexPath)) {
         res.sendFile(indexPath);
-      } else if (require('fs').existsSync(fallbackPath)) {
-        res.sendFile(fallbackPath);
       } else {
         res.status(404).send('Page not found');
       }

@@ -4,18 +4,18 @@ const getSocketUrl = () => {
   if (typeof window !== 'undefined') {
     // En développement local, toujours se connecter au port 4000
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return 'ws://localhost:4000';
+      return 'http://localhost:4000';
     }
     // En production, utiliser la même origine que la page courante
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
     const host = window.location.host;
     return `${protocol}//${host}`;
   }
   // Côté serveur - fallback pour le développement
-  return 'ws://localhost:4000';
+  return 'http://localhost:4000';
 };
 
-export const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+export const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || getSocketUrl();
 
 // Configuration de l'application
 export const APP_CONFIG = {

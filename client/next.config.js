@@ -9,7 +9,6 @@ const withPWA = require('next-pwa')({
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  output: 'standalone',
   // Configuration des images
   images: {
     unoptimized: true, // Simplifier pour éviter les problèmes de déploiement
