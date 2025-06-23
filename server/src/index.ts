@@ -61,14 +61,22 @@ app.prepare().then(() => {
     next();
   });
 
-  // Route de santé
+  // Route de santé améliorée pour Coolify
   expressApp.get('/health', (req, res) => {
     res.status(200).json({ 
       status: 'ok',
       timestamp: new Date().toISOString(),
       environment: dev ? 'development' : 'production',
-      version: '1.0.0'
+      version: '1.0.0',
+      uptime: process.uptime(),
+      memory: process.memoryUsage(),
+      socketConnections: io.engine.clientsCount || 0
     });
+  });
+
+  // Route de test simple pour vérifier que Next.js fonctionne
+  expressApp.get('/ping', (req, res) => {
+    res.status(200).send('pong');
   });
 
   // Configuration Socket.IO simplifiée

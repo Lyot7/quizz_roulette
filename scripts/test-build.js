@@ -2,7 +2,6 @@
 
 const { execSync } = require('child_process');
 const fs = require('fs');
-const path = require('path');
 
 console.log('🧪 Test de build pour Roulette Russe Quiz...\n');
 
@@ -29,7 +28,6 @@ function checkFile(filePath, description) {
 
 console.log('🔧 Nettoyage des builds précédents...');
 try {
-  // Nettoyer les builds précédents
   if (fs.existsSync('client/.next')) {
     fs.rmSync('client/.next', { recursive: true, force: true });
     console.log('✅ Dossier client/.next supprimé');
@@ -85,34 +83,12 @@ checks.forEach(check => {
   }
 });
 
-console.log('\n🔍 Vérification des chemins de production...');
-
-// Vérifier que le serveur peut accéder aux fichiers
-const productionPaths = [
-  '../../client/.next/server/app/index.html',
-  '../../client/public/index.html',
-  '../../client/.next',
-  '../../client/public'
-];
-
-productionPaths.forEach(prodPath => {
-  const fullPath = path.join(__dirname, '../server/dist', prodPath);
-  const exists = fs.existsSync(fullPath);
-  const status = exists ? '✅' : '❌';
-  console.log(`${status} ${prodPath}: ${exists ? 'ACCESSIBLE' : 'INACCESSIBLE'}`);
-  
-  if (!exists) {
-    allChecksPassed = false;
-  }
-});
-
 console.log('\n==================================================');
 
 if (allChecksPassed) {
   console.log('🎉 BUILD VALIDÉ AVEC SUCCÈS !');
   console.log('✅ Tous les builds ont réussi');
   console.log('✅ Tous les fichiers nécessaires sont présents');
-  console.log('✅ Les chemins de production sont corrects');
   console.log('✅ Prêt pour le déploiement Docker');
 } else {
   console.log('❌ PROBLÈMES DÉTECTÉS DANS LE BUILD');

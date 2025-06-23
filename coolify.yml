@@ -1,8 +1,8 @@
 # Configuration Coolify pour Roulette Russe Quiz
-# Ce fichier contient les commandes correctes pour le déploiement
+# Configuration simplifiée avec Docker uniquement
 
 # Build Command (à utiliser dans Coolify)
-# docker build -t roulette-russe .
+# docker build --no-cache -t roulette-russe .
 
 # Start Command (à utiliser dans Coolify)  
 # docker run -p 4000:4000 roulette-russe
@@ -10,13 +10,27 @@
 # Configuration recommandée pour Coolify :
 # - Port: 4000
 # - Environment: production
-# - Build Command: docker build -t roulette-russe .
+# - Build Command: docker build --no-cache -t roulette-russe .
 # - Start Command: docker run -p 4000:4000 roulette-russe
-# - Health Check: GET /health
+# - Health Check URL: /health
+# - Health Check Method: GET
+# - Health Check Interval: 30s
+# - Health Check Timeout: 10s
+# - Health Check Retries: 3
 
-# Variables d'environnement (aucune nécessaire)
+# Variables d'environnement (optionnelles)
 # NODE_ENV=production (déjà défini dans Dockerfile)
 # PORT=4000 (déjà défini dans Dockerfile)
+# NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com (optionnel)
+
+# Health Checks disponibles :
+# - GET /health - Informations détaillées du serveur
+# - GET /ping - Test simple de réponse
+
+# Troubleshooting :
+# - Si erreur 503 : vérifier que le port 4000 est bien exposé
+# - Si build échoue : vérifier que Docker est disponible
+# - Si health check échoue : vérifier les logs du conteneur
 
 # Notes importantes :
 # - Le serveur Node.js + Socket.IO tourne sur le port 4000
