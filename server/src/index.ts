@@ -123,29 +123,24 @@ app.prepare().then(() => {
 
   // En développement, servir Next.js sur un port séparé
   if (dev) {
-    // Toutes les autres requêtes sont gérées par Next.js
+    // En dev, Next.js gère tout
     expressApp.all('*', (req, res) => {
       return handle(req, res);
     });
   } else {
-    // En production, servir les fichiers statiques de Next.js
+    // En production, servir les fichiers statiques du build de Next.js
     const clientPath = path.join(__dirname, '../../client');
-    const nextPath = path.join(clientPath, '.next');
-    const publicPath = path.join(clientPath, 'public');
+    expressApp.use(express.static(path.join(clientPath, 'public')));
+    expressApp.use('/_next', express.static(path.join(clientPath, '.next/static')));
     
-    // Servir les fichiers statiques
-    expressApp.use(express.static(publicPath));
-    expressApp.use('/_next', express.static(path.join(nextPath, 'static')));
-    
-    // Route catch-all pour le SPA - servir index.html
+    // Toutes les autres requêtes sont des pages rendues par Next.js
     expressApp.get('*', (req, res) => {
-      const indexPath = path.join(publicPath, 'index.html');
-      
-      if (require('fs').existsSync(indexPath)) {
-        res.sendFile(indexPath);
-      } else {
-        res.status(404).send('Page not found');
+      // Ne laisser Next.js gérer que les requêtes GET qui ne sont pas des fichiers
+      if (req.url.startsWith('/_next/') || req.url.startsWith('/api/')) {
+        return handle(req, res);
       }
+      // Pour le reste, on sert la page
+      return handle(req, res);
     });
   }
 

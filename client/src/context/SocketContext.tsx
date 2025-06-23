@@ -34,7 +34,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         reconnectionDelayMax: 5000,
         timeout: 10000,
         transports: ['polling', 'websocket'],
-        forceNew: true,
         upgrade: true,
       });
     }

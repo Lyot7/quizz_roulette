@@ -1,6 +1,6 @@
 import type { Room, RoomSummary, RoomEvent } from './room';
 import type { Player } from './game';
-import type { Question, Answer } from './game';
+import type { Question, Answer } from './quiz';
 
 // Type for player data when creating a room (client only provides basic info)
 export interface CreatePlayerData {

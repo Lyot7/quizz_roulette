@@ -3,12 +3,22 @@ import type { Player } from './game';
 export interface Room {
   id: string;
   status: 'waiting' | 'playing' | 'finished';
-  players: Record<string, Player>;
-  currentRound?: number;
+  players: Player[];
+  masterId: string;
+  currentQuestionIndex: number;
+  started: boolean;
   maxPlayers: number;
   createdAt: number;
   startedAt?: number;
   finishedAt?: number;
+  /**
+   * IDs des joueurs ayant répondu à la question courante
+   */
+  answersGiven?: string[];
+  /**
+   * Statistiques détaillées par joueur (clé = player.id)
+   */
+  playerStats?: { [playerId: string]: any };
   settings?: {
     initialPoints: number;
     pointsForCorrectAnswer: number;

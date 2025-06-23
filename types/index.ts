@@ -1,8 +1,7 @@
-export type { Answer as GameAnswer } from './game';
-export type { Answer as QuizAnswer } from './quiz';
-export * from './game';
-export type { Room as RoomDetails, RoomSummary, CreateRoomData, JoinRoomData, RoomResponse, RoomEvent } from './room';
-export * from './socket';
+export type { Player, PlayerStatus, PlayerStats, GameState, PlayerRoundResult, RoundResults, GameQuestion, GameAnswer, RoundResult, GameEvent, GameConfig } from './game';
+export type { Room, RoomSummary, CreateRoomData, JoinRoomData, RoomResponse, RoomEvent } from './room';
+export type { QuestionType, Question, Answer, Quiz } from './quiz';
+export type { CreatePlayerData, ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData, UseSocketReturn } from './socket';
 
 // Types utilitaires
 export type Nullable<T> = T | null;

@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <NetworkStatusHandler />
             <ConnectionStatus />
             {children}
-            <RegisterServiceWorker />
+            {/* <RegisterServiceWorker /> */}
           </SocketProvider>
         </ToastProvider>
       </body>

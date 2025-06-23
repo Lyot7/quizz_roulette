@@ -18,7 +18,7 @@ export interface PlayerStats {
   survivedTargets: number;
 }
 
-export interface Room {
+export interface GameRoom {
   id: string;
   players: Player[];
   masterId: string;
@@ -36,7 +36,7 @@ export interface Room {
 
 export interface GameState {
   status: 'waiting' | 'starting' | 'in_progress' | 'ended';
-  currentQuestion?: Question;
+  currentQuestion?: GameQuestion;
   currentRound: number;
   totalRounds: number;
   roundResults: RoundResult[];
@@ -71,22 +71,18 @@ export interface RoundResults {
 }
 
 // Types pour les questions
-export interface Question {
+export interface GameQuestion {
   id: string;
-  text: string;
-  options: string[];
-  correctAnswer: string;
-  category?: string;
-  difficulty?: 'easy' | 'medium' | 'hard';
-  timeLimit?: number;
-  // Properties expected by the client
   question: string;
   answers: Array<{ text: string; correct: boolean }>;
   type: 'single' | 'multiple';
+  category?: string;
+  difficulty?: 'easy' | 'medium' | 'hard';
+  timeLimit?: number;
 }
 
 // Types pour les réponses
-export interface Answer {
+export interface GameAnswer {
   questionId: string;
   playerId: string;
   selectedOption: string;
@@ -104,9 +100,9 @@ export interface RoundResult {
 
 // Types pour les événements de jeu
 export type GameEvent = 
-  | { type: 'GAME_STARTED'; payload: { firstQuestion: Question } }
-  | { type: 'QUESTION_STARTED'; payload: { question: Question } }
-  | { type: 'ANSWER_SUBMITTED'; payload: Answer }
+  | { type: 'GAME_STARTED'; payload: { firstQuestion: GameQuestion } }
+  | { type: 'QUESTION_STARTED'; payload: { question: GameQuestion } }
+  | { type: 'ANSWER_SUBMITTED'; payload: GameAnswer }
   | { type: 'ROUND_ENDED'; payload: { results: RoundResult[] } }
   | { type: 'TARGET_REVEALED'; payload: { targetId: string } }
   | { type: 'ROULETTE_RESULT'; payload: { result: number } }
