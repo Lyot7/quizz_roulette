@@ -5,7 +5,6 @@ import path from 'path';
 import { RoomService } from './services/roomService';
 import { registerGameHandlers } from './controllers/gameController';
 import cors from 'cors';
-import next from 'next';
 
 // Configuration simplifiée sans variables d'environnement
 const dev = process.env.NODE_ENV !== 'production';
@@ -18,28 +17,7 @@ const log = (level: string, message: string, ...args: any[]) => {
   console.log(`[${timestamp}] [${level.toUpperCase()}] ${message}`, ...args);
 };
 
-// Initialiser Next.js seulement en production
-let app: any = null;
-let handle: any = null;
-
-if (!dev) {
-  // En production, Next.js est servi par le serveur
-  app = next({ 
-    dev: false, 
-    hostname: '0.0.0.0',
-    port: port,
-    conf: {
-      distDir: '.next'
-    }
-  });
-  handle = app.getRequestHandler();
-}
-
 const startServer = async () => {
-  if (app) {
-    await app.prepare();
-  }
-
   const expressApp = express();
   const server = http.createServer(expressApp);
 
@@ -57,11 +35,6 @@ const startServer = async () => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-XSS-Protection', '1; mode=block');
-    
-    // CSP header simplifié - désactivé temporairement pour debug
-    // const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self' blob:;";
-    // res.setHeader('Content-Security-Policy', csp);
-    
     next();
   });
 
@@ -139,11 +112,22 @@ const startServer = async () => {
   const roomService = new RoomService();
   registerGameHandlers(io, roomService);
 
-  // En production, toutes les routes sont gérées par Next.js
-  // En dev, on ne sert que les API
-  if (!dev && handle) {
-    expressApp.all('*', (req, res) => {
-      return handle(req, res);
+  // En production, servir les fichiers statiques de Next.js
+  if (!dev) {
+    // Servir les fichiers statiques de Next.js
+    expressApp.use(express.static(path.join(__dirname, '../../.next')));
+    expressApp.use(express.static(path.join(__dirname, '../../public')));
+    
+    // Route par défaut pour servir l'application Next.js
+    expressApp.get('*', (req, res) => {
+      // En production, rediriger vers le client Next.js qui tourne séparément
+      res.json({ 
+        message: 'API Server is running',
+        environment: 'production',
+        socketUrl: `ws://${hostname}:${port}/socket.io/`,
+        healthCheck: `http://${hostname}:${port}/health`,
+        note: 'Frontend should be served by a separate Next.js instance'
+      });
     });
   } else {
     // En dev, route par défaut pour indiquer que le serveur fonctionne

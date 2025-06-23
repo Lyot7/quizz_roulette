@@ -1,160 +1,184 @@
-# Quiz Roulette Russe – Déploiement & Utilisation
+# Quiz Roulette Russe - Groupe 3
 
-## Structure du projet
+Application Next.js + Node.js/Socket.IO pour un jeu de quiz multijoueur avec mécanique de "roulette russe".
 
-- `/client` : Frontend Next.js (React, PWA)
-- `/server` : Backend Node.js + Socket.IO (logique du jeu, WebSocket, API)
-- `/types` : Types TypeScript partagés
-- `/server/src/data/questions.json` : Source unique des questions du quiz
+## 🚀 Déploiement Production
 
-## 🚀 Démarrage Rapide
+### Problème résolu
+L'erreur `/bin/bash: -c: option requires an argument` a été corrigée en séparant l'architecture client/serveur.
 
-### 1. Installation et Configuration
+### Architecture de Production
+- **Serveur** : Node.js + Express + Socket.IO (Port 4000)
+- **Client** : Next.js standalone (Port 3000)
+- **Communication** : WebSocket entre client et serveur
 
+### Déploiement avec Coolify
+
+#### Option 1 : Docker Compose (Recommandé)
 ```bash
-# Installer les dépendances
-npm install
-
-# Configuration automatique des variables d'environnement
-npm run setup
-
-# Démarrer le développement
-npm run dev
+# Dans Coolify, utiliser le fichier docker-compose.yml
+docker-compose up --build -d
 ```
 
-### 2. Configuration Manuelle (si nécessaire)
+#### Option 2 : Services séparés
+1. **Service Serveur** (Port 4000)
+   - Build: `docker build --no-cache -f Dockerfile.server -t roulette-server .`
+   - Start: `docker run -p 4000:4000 roulette-server`
+   - Health: `/health`
 
-Si vous préférez configurer manuellement :
+2. **Service Client** (Port 3000)
+   - Build: `docker build --no-cache -f Dockerfile.client -t roulette-client .`
+   - Start: `docker run -p 3000:3000 roulette-client`
+   - Health: `/`
 
-#### Client
+### Variables d'environnement
 ```bash
-# Copier le fichier d'exemple
-cp client/env.example client/.env.local
-```
-
-#### Serveur
-```bash
-# Copier le fichier d'exemple
-cp server/env.example server/.env
-```
-
-## Configuration des Variables d'Environnement
-
-### Développement
-
-Les fichiers `.env.local` (client) et `.env` (serveur) sont créés automatiquement avec les bonnes valeurs par défaut :
-
-- **Client** : `client/.env.local`
-- **Serveur** : `server/.env`
-
-### Production
-
-Configurez ces variables dans votre plateforme de déploiement (Coolify) :
-
-#### Client
-```bash
+NODE_ENV=production
+PORT=4000  # ou 3000 selon le service
 NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
-NEXT_PUBLIC_APP_URL=https://roulette-next.xyz-agency.com
-NODE_ENV=production
 ```
 
-#### Serveur
-```bash
-NODE_ENV=production
-PORT=4000
-HOSTNAME=0.0.0.0
-LOG_LEVEL=info
-CORS_ORIGIN=https://roulette-next.xyz-agency.com
-JWT_SECRET=your-super-secure-production-secret-key
-ENABLE_METRICS=true
-```
+## 🧪 Tests
 
-## Développement local
-
-- Frontend : http://localhost:3000
-- Backend : http://localhost:4000
-
-```bash
-# Démarrer tout en même temps
-npm run dev
-
-# Ou séparément
-# Terminal 1 : Serveur
-cd server && npm run dev
-
-# Terminal 2 : Client
-cd client && npm run dev
-```
-
-## Build & Production
-
-```bash
-# Build complet
-npm run build
-
-# Démarrer en production
-npm run start
-```
-
-- Le serveur Node.js sert aussi le front Next.js buildé
-- Tout est accessible sur le port 4000 (ou `process.env.PORT`)
-
-## Tests
-
+### Tests locaux
 ```bash
 # Tests unitaires
 npm test
 
-# Tests E2E avec Playwright
-npm run test:e2e
+# Tests E2E dev
+npm run test:e2e:dev
+
+# Tests E2E prod
+npm run test:e2e:prod
+
+# Test production local
+./test-production.sh
 ```
 
-## Points importants
-- **Questions** : stockées uniquement côté serveur (`server/src/data/questions.json`)
-- **Types** : partagés dans `/types`, jamais dupliqués
-- **Un seul port en production** : le serveur Node.js sert aussi le front
-- **WebSocket** : géré par Socket.IO sur le même port
-- **PWA** : le front est compatible PWA (manifest, service worker)
-- **Gestion d'erreurs** : système centralisé avec codes d'erreur typés
-- **Retry automatique** : reconnexion automatique en cas de perte de connexion
-- **Logging configurable** : niveaux de log adaptatifs selon l'environnement
-- **Sécurité renforcée** : CORS, CSP, headers de sécurité
+### Tests Playwright
+- **Dev** : `tests/e2e/dev/` - Tests contre localhost:3000/4000
+- **Prod** : `tests/e2e/prod/` - Tests contre production
+- **Configuration** : `playwright.dev.config.ts` et `playwright.prod.config.ts`
 
-## Déploiement (VPS, Docker, Railway, Render, etc.)
-1. Cloner le repo
-2. Configurer les variables d'environnement de production
-3. Installer les dépendances (`npm install`)
-4. Builder (`npm run build`)
-5. Lancer (`npm run start`)
+## 🏗️ Structure du projet
 
-## Dépannage
+```
+├── client/                 # Application Next.js
+│   ├── src/
+│   │   ├── app/           # Pages Next.js 13+
+│   │   ├── components/    # Composants React
+│   │   ├── hooks/         # Hooks personnalisés
+│   │   └── context/       # Contextes React
+│   └── public/            # Assets statiques
+├── server/                # Serveur Node.js + Socket.IO
+│   ├── src/
+│   │   ├── controllers/   # Contrôleurs Socket.IO
+│   │   ├── services/      # Services métier
+│   │   └── data/          # Données (questions)
+├── types/                 # Types TypeScript partagés
+├── tests/                 # Tests Playwright E2E
+├── Dockerfile.server      # Image serveur
+├── Dockerfile.client      # Image client
+└── docker-compose.yml     # Orchestration
+```
 
-### Erreurs courantes
+## 🎮 Règles du jeu
 
-1. **"Missing required environment variable"**
-   - Exécutez `npm run setup` pour configurer automatiquement
-   - Vérifiez que les fichiers `.env.local` et `.env` existent
+- Chaque joueur commence à 7 points
+- Questions à choix multiples
+- Bonne réponse : +1 point
+- Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe
+- Roulette russe : aléatoire (rien, -2, -8, ou devenir cible)
+- Cible : peut être visée par d'autres joueurs
+- Bouclier : protection temporaire pour les cibles qui répondent correctement
 
-2. **"Connection refused"**
-   - Vérifiez que le serveur est démarré sur le port 4000
-   - Vérifiez que `NEXT_PUBLIC_SOCKET_URL` pointe vers `http://localhost:4000`
+## 🔧 Développement
 
-3. **"Socket connection failed"**
-   - Vérifiez les logs du serveur avec `LOG_LEVEL=debug`
-   - Vérifiez que CORS est correctement configuré
+### Prérequis
+- Node.js 18+
+- npm ou yarn
+- Docker (pour les tests de production)
 
-### Logs de débogage
-
+### Installation
 ```bash
-# Client avec logs détaillés
-DEBUG=* npm run dev --workspace=client
+# Installer les dépendances
+npm install
+cd client && npm install
+cd ../server && npm install
 
-# Serveur avec logs détaillés
-LOG_LEVEL=debug npm run dev --workspace=server
+# Variables d'environnement
+cp .env.example .env
 ```
 
-📖 **Guide complet** : [ENV_SETUP.md](./ENV_SETUP.md)
+### Démarrage local
+```bash
+# Terminal 1 - Serveur
+cd server && npm run dev
 
----
+# Terminal 2 - Client
+cd client && npm run dev
+```
 
-**Contact** : [Votre nom ou équipe] 
+### Build
+```bash
+# Build serveur
+cd server && npm run build
+
+# Build client
+cd client && npm run build
+```
+
+## 📊 Monitoring
+
+### Health Checks
+- **Serveur** : `GET /health` - Informations détaillées
+- **Client** : `GET /` - Page d'accueil
+
+### Logs
+```bash
+# Serveur
+docker logs roulette-server
+
+# Client
+docker logs roulette-client
+
+# Tous les services
+docker-compose logs -f
+```
+
+## 🚨 Troubleshooting
+
+### Erreur bash
+- ✅ **Corrigé** : Scripts de démarrage explicites
+- ✅ **Corrigé** : Installation de bash dans Alpine
+
+### Erreur Next.js
+- ✅ **Corrigé** : Mode standalone configuré
+- ✅ **Corrigé** : Architecture séparée client/serveur
+
+### Erreur Socket.IO
+- ✅ **Corrigé** : CORS configuré pour production
+- ✅ **Corrigé** : Variables d'environnement correctes
+
+## 📝 Notes importantes
+
+- **Architecture séparée** : Client et serveur dans des conteneurs distincts
+- **WebSockets** : Communication temps réel via Socket.IO
+- **Pas de base de données** : Questions stockées en JSON
+- **PWA** : Support installation progressive (désactivé temporairement)
+- **Tests robustes** : Playwright avec sélecteurs data-testid
+
+## 🔄 Mise à jour
+
+1. Pousser les changements sur Git
+2. Coolify détectera automatiquement les changements
+3. Les builds Docker seront relancés
+4. Les conteneurs seront redémarrés
+
+## 📞 Support
+
+En cas de problème :
+1. Vérifier les logs des conteneurs
+2. Tester les health checks
+3. Vérifier la connectivité réseau
+4. Consulter le guide de déploiement (`DEPLOYMENT.md`)

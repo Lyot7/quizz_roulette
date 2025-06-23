@@ -1,148 +1,149 @@
-# Guide de Déploiement - Roulette Russe Quiz
+# Guide de Déploiement Production - Roulette Russe Quiz
 
-## Configuration Simplifiée avec Docker
+## Problème identifié
+L'erreur `/bin/bash: -c: option requires an argument` indique un problème de configuration dans le déploiement.
 
-Ce projet utilise une configuration Docker simplifiée pour éviter les problèmes de déploiement.
+## Solution : Architecture séparée Client/Serveur
 
-## 🐳 Déploiement avec Docker
+### Option 1 : Déploiement avec Docker Compose (Recommandé)
 
-### Build de l'image
+1. **Build et démarrage** :
 ```bash
-docker build --no-cache -t roulette-russe .
+docker-compose up --build -d
 ```
 
-### Lancement du conteneur
+2. **Vérification** :
 ```bash
-docker run -p 4000:4000 roulette-russe
+# Vérifier les logs
+docker-compose logs -f
+
+# Vérifier les services
+docker-compose ps
+
+# Tests de santé
+curl http://localhost:4000/health  # Serveur
+curl http://localhost:3000         # Client
 ```
 
-## 🚀 Configuration Coolify
+### Option 2 : Déploiement séparé dans Coolify
 
-### Paramètres recommandés :
+#### Service Serveur (Port 4000)
+- **Build Command** : `docker build --no-cache -f Dockerfile.server -t roulette-server .`
+- **Start Command** : `docker run -p 4000:4000 roulette-server`
 - **Port** : 4000
-- **Environment** : production
-- **Build Command** : `docker build --no-cache -t roulette-russe .`
-- **Start Command** : `docker run -p 4000:4000 roulette-russe`
-- **Health Check URL** : `/health`
-- **Health Check Method** : GET
-- **Health Check Interval** : 30s
-- **Health Check Timeout** : 10s
-- **Health Check Retries** : 3
+- **Health Check** : `/health`
 
-### Variables d'environnement (optionnelles)
-- `NODE_ENV=production` (déjà défini dans Dockerfile)
-- `PORT=4000` (déjà défini dans Dockerfile)
-- `NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com` (optionnel)
+#### Service Client (Port 3000)
+- **Build Command** : `docker build --no-cache -f Dockerfile.client -t roulette-client .`
+- **Start Command** : `docker run -p 3000:3000 roulette-client`
+- **Port** : 3000
+- **Health Check** : `/`
 
-## 🔍 Endpoints de santé disponibles
-
-### `/health` - Informations détaillées
-```json
-{
-  "status": "ok",
-  "timestamp": "2025-06-23T15:13:45.189Z",
-  "environment": "production",
-  "version": "1.0.0",
-  "uptime": 17.591498925,
-  "memory": {
-    "rss": 101261312,
-    "heapTotal": 44810240,
-    "heapUsed": 40973528,
-    "external": 3656520,
-    "arrayBuffers": 597468
-  },
-  "socketConnections": 0
-}
-```
-
-### `/ping` - Test simple
-```json
-{
-  "pong": true,
-  "timestamp": "2025-06-23T15:13:45.189Z"
-}
-```
-
-## 🧪 Tests locaux
-
-### Test du build
+### Variables d'environnement
 ```bash
-npm run build:test
+NODE_ENV=production
+PORT=4000  # ou 3000 selon le service
+NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
 ```
 
-### Test avec Docker
+## Structure des fichiers
+
+```
+├── Dockerfile.server      # Serveur Express + Socket.IO
+├── Dockerfile.client      # Client Next.js
+├── docker-compose.yml     # Orchestration
+├── start.sh              # Script démarrage serveur
+├── start-client.sh       # Script démarrage client
+└── DEPLOYMENT.md         # Ce guide
+```
+
+## Vérification du déploiement
+
+### 1. Logs attendus - Serveur
+```
+=== Starting Roulette Russe Quiz Server ===
+Node version: v18.x.x
+NPM version: x.x.x
+Working directory: /app
+Environment: production
+Port: 4000
+Socket URL: https://roulette-next.xyz-agency.com
+Server build found, starting...
+Starting server on port 4000...
+🚀 Server started successfully!
+📍 URL: http://0.0.0.0:4000
+🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
+🌍 Environment: Production
+```
+
+### 2. Logs attendus - Client
+```
+=== Starting Roulette Russe Quiz Client ===
+Node version: v18.x.x
+NPM version: x.x.x
+Working directory: /app
+Environment: production
+Port: 3000
+Socket URL: https://roulette-next.xyz-agency.com
+Next.js build found, starting...
+Starting Next.js on port 3000...
+```
+
+### 3. Tests de santé
 ```bash
-# Build
-docker build --no-cache -t roulette-russe .
+# Serveur API
+curl https://roulette-next.xyz-agency.com/health
+# Réponse attendue : {"status":"ok","environment":"production",...}
 
-# Test local
-docker run -d --name test-roulette -p 4001:4000 roulette-russe
-
-# Vérification
-curl http://localhost:4001/health
-curl http://localhost:4001/
-
-# Nettoyage
-docker stop test-roulette && docker rm test-roulette
+# Client Next.js
+curl https://roulette-next.xyz-agency.com/
+# Réponse attendue : Page HTML de l'application
 ```
 
-## 🔧 Architecture
+## Résolution des problèmes
 
-### Structure du conteneur
+### Erreur bash
+- ✅ **Corrigé** : Scripts de démarrage explicites
+- ✅ **Corrigé** : Installation de bash dans Alpine
+
+### Erreur Next.js
+- ✅ **Corrigé** : Mode standalone configuré
+- ✅ **Corrigé** : Architecture séparée client/serveur
+
+### Erreur Socket.IO
+- ✅ **Corrigé** : CORS configuré pour production
+- ✅ **Corrigé** : Variables d'environnement correctes
+
+## Commandes de debug
+
+```bash
+# Vérifier les conteneurs
+docker ps
+
+# Logs en temps réel
+docker-compose logs -f
+
+# Entrer dans un conteneur
+docker exec -it <container_id> sh
+
+# Vérifier les fichiers
+docker exec -it <container_id> ls -la
+
+# Tester les ports
+docker exec -it <container_id> wget -O- http://localhost:4000/health
 ```
-/app/
-├── .next/           # Build Next.js
-├── public/          # Assets statiques
-├── server/
-│   ├── dist/        # Build du serveur
-│   └── node_modules/
-├── types/           # Types TypeScript partagés
-└── node_modules/    # Dépendances Next.js
-```
 
-### Ports
-- **4000** : Serveur Node.js + Socket.IO + Next.js
+## Configuration Coolify finale
 
-### Technologies
-- **Frontend** : Next.js 15.3.2
-- **Backend** : Node.js + Socket.IO
-- **Build** : TypeScript + Webpack
-- **Container** : Docker multi-stage
+1. **Déployer le serveur** sur le port 4000
+2. **Déployer le client** sur le port 3000
+3. **Configurer le reverse proxy** pour router les requêtes
+4. **Vérifier les health checks** fonctionnent
 
-## 🚨 Troubleshooting
+## Support
 
-### Erreur 503
-- Vérifier que le port 4000 est bien exposé dans Coolify
-- Vérifier les logs du conteneur
-- Tester l'endpoint `/health`
-
-### Build échoue
-- Vérifier que Docker est disponible
-- Vérifier l'espace disque
-- Nettoyer les images Docker : `docker system prune`
-
-### Health check échoue
-- Vérifier que le serveur démarre correctement
-- Vérifier les logs : `docker logs <container-id>`
-- Tester manuellement : `curl http://localhost:4000/health`
-
-### WebSocket ne fonctionne pas
-- Vérifier que le port 4000 est accessible
-- Vérifier la configuration CORS
-- Tester la connexion Socket.IO
-
-## 📝 Notes importantes
-
-- Le serveur Node.js + Socket.IO tourne sur le port 4000
-- Next.js est servi par le même serveur en production
-- Les WebSockets fonctionnent sur le même port
-- Aucune variable d'environnement n'est nécessaire pour le fonctionnement de base
-- Le conteneur est optimisé pour la production avec des builds multi-stage
-
-## 🔄 Mise à jour
-
-Pour mettre à jour l'application :
-1. Pousser les changements sur Git
-2. Coolify détectera automatiquement les changements
-3. Le build Docker sera relancé
-4. Le conteneur sera redémarré avec la nouvelle version 
+En cas de problème, vérifiez :
+1. Les logs des conteneurs
+2. Les health checks
+3. La connectivité réseau
+4. Les variables d'environnement 

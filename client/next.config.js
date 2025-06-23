@@ -16,6 +16,8 @@ const nextConfig = {
   },
   // Désactiver les source maps en production
   productionBrowserSourceMaps: false,
+  // Mode standalone pour Docker
+  output: 'standalone',
   // Configuration des headers de sécurité
   async headers() {
     return [

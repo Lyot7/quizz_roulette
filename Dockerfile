@@ -18,22 +18,17 @@ COPY types /app/types
 COPY tsconfig.root.json /app/
 RUN npm run build
 
-# Étape 3: Image de production
+# Étape 3: Image de production avec Next.js standalone
 FROM node:18-alpine AS production
 WORKDIR /app
 
 # Installation des dépendances système nécessaires
 RUN apk add --no-cache bash
 
-COPY package*.json ./
-RUN npm ci --omit=dev
-
-# Copie du build Next.js et des assets à la racine
-COPY --from=client-builder /app/client/.next ./.next
+# Copie du build Next.js standalone
+COPY --from=client-builder /app/client/.next/standalone ./
+COPY --from=client-builder /app/client/.next/static ./.next/static
 COPY --from=client-builder /app/client/public ./public
-COPY --from=client-builder /app/client/next.config.js ./
-COPY --from=client-builder /app/client/package.json ./
-COPY --from=client-builder /app/client/node_modules ./node_modules
 
 # Copie du build serveur
 COPY --from=server-builder /app/server/dist ./server/dist
