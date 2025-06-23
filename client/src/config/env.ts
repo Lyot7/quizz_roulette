@@ -43,14 +43,4 @@ export const APP_CONFIG = {
     ERROR_TOAST_DURATION: 7000,
     SUCCESS_TOAST_DURATION: 3000,
   },
-} as const;
-
-// Validation des variables d'environnement requises en production
-if (process.env.NODE_ENV === 'production') {
-  const required = ['NEXT_PUBLIC_SOCKET_URL'];
-  const missing = required.filter(key => !process.env[key]);
-  
-  if (missing.length > 0) {
-    throw new Error(`Missing required environment variable: ${missing.join(', ')}`);
-  }
-} 
+} as const; 

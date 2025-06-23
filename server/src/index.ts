@@ -21,9 +21,8 @@ const log = (level: string, message: string, ...args: any[]) => {
 // Initialiser Next.js avec le chemin vers le client
 const app = next({ 
   dev, 
-  hostname: 'localhost', // Toujours localhost pour Next.js
-  port: dev ? 3000 : 4000, // Port différent en dev
-  dir: path.join(__dirname, '../../client'),
+  hostname: dev ? 'localhost' : '0.0.0.0',
+  port: port,
   conf: {
     distDir: '.next'
   }
@@ -35,12 +34,13 @@ app.prepare().then(() => {
   const server = http.createServer(expressApp);
 
   // Middleware CORS simplifié
-  expressApp.use(cors({
-    origin: dev ? ['http://localhost:3000', 'http://localhost:4000'] : true, // En prod, accepter toutes les origines
+  const corsOptions = {
+    origin: dev ? ['http://localhost:3000', 'http://localhost:4000'] : true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
-  }));
+  };
+  expressApp.use(cors(corsOptions));
 
   // Middleware pour les headers de sécurité
   expressApp.use((req, res, next) => {
@@ -48,9 +48,9 @@ app.prepare().then(() => {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-XSS-Protection', '1; mode=block');
     
-    // CSP header simplifié
-    const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self' blob:;";
-    res.setHeader('Content-Security-Policy', csp);
+    // CSP header simplifié - désactivé temporairement pour debug
+    // const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self' blob:;";
+    // res.setHeader('Content-Security-Policy', csp);
     
     next();
   });
@@ -121,28 +121,10 @@ app.prepare().then(() => {
   const roomService = new RoomService();
   registerGameHandlers(io, roomService);
 
-  // En développement, servir Next.js sur un port séparé
-  if (dev) {
-    // En dev, Next.js gère tout
-    expressApp.all('*', (req, res) => {
-      return handle(req, res);
-    });
-  } else {
-    // En production, servir les fichiers statiques du build de Next.js
-    const clientPath = path.join(__dirname, '../../client');
-    expressApp.use(express.static(path.join(clientPath, 'public')));
-    expressApp.use('/_next', express.static(path.join(clientPath, '.next/static')));
-    
-    // Toutes les autres requêtes sont des pages rendues par Next.js
-    expressApp.get('*', (req, res) => {
-      // Ne laisser Next.js gérer que les requêtes GET qui ne sont pas des fichiers
-      if (req.url.startsWith('/_next/') || req.url.startsWith('/api/')) {
-        return handle(req, res);
-      }
-      // Pour le reste, on sert la page
-      return handle(req, res);
-    });
-  }
+  // Toutes les routes sont gérées par Next.js
+  expressApp.all('*', (req, res) => {
+    return handle(req, res);
+  });
 
   server.listen(port, hostname, () => {
     log('info', `🚀 Server started successfully!`);

@@ -22,20 +22,17 @@ RUN npm run build
 FROM node:18-alpine AS production
 WORKDIR /app
 
-# Copier le package.json racine
 COPY package*.json ./
-
-# Installer les dépendances de production
 RUN npm ci --omit=dev
 
-# Copier les builds
-COPY --from=client-builder /app/client/.next ./client/.next
-COPY --from=client-builder /app/client/public ./client/public
-COPY --from=client-builder /app/client/next.config.js ./client/
-COPY --from=client-builder /app/client/tailwind.config.js ./client/
-COPY --from=client-builder /app/client/postcss.config.js ./client/
-COPY --from=client-builder /app/client/tsconfig.json ./client/
-COPY --from=client-builder /app/client/node_modules ./client/node_modules
+# Copie du build Next.js et des assets à la racine
+COPY --from=client-builder /app/client/.next ./.next
+COPY --from=client-builder /app/client/public ./public
+COPY --from=client-builder /app/client/next.config.js ./
+COPY --from=client-builder /app/client/package.json ./
+COPY --from=client-builder /app/client/node_modules ./node_modules
+
+# Copie du build serveur
 COPY --from=server-builder /app/server/dist ./server/dist
 COPY --from=server-builder /app/server/node_modules ./server/node_modules
 COPY --from=server-builder /app/types ./types
@@ -45,8 +42,6 @@ ENV NODE_ENV=production
 ENV PORT=4000
 ENV NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
 
-# Expose le port 4000
 EXPOSE 4000
 
-# Commande de démarrage
-CMD ["node", "server/dist/index.js"]
+CMD ["node", "server/dist/server/src/index.js"]

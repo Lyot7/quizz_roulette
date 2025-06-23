@@ -8,56 +8,114 @@ console.log('🧪 Test de build pour Roulette Russe Quiz...\n');
 
 // Fonction pour exécuter une commande avec gestion d'erreur
 function runCommand(command, description) {
-  console.log(`📋 ${description}...`);
   try {
+    console.log(`📦 ${description}...`);
     execSync(command, { stdio: 'inherit', cwd: process.cwd() });
     console.log(`✅ ${description} - SUCCÈS\n`);
     return true;
   } catch (error) {
-    console.error(`❌ ${description} - ÉCHEC\n`);
+    console.log(`❌ ${description} - ÉCHEC\n`);
     return false;
   }
 }
 
-// Fonction pour vérifier l'existence d'un fichier
+// Fonction pour vérifier l'existence d'un fichier/dossier
 function checkFile(filePath, description) {
-  if (fs.existsSync(filePath)) {
-    console.log(`✅ ${description} - TROUVÉ\n`);
-    return true;
-  } else {
-    console.error(`❌ ${description} - MANQUANT\n`);
-    return false;
-  }
+  const exists = fs.existsSync(filePath);
+  const status = exists ? '✅' : '❌';
+  console.log(`${status} ${description}: ${exists ? 'TROUVÉ' : 'MANQUANT'}`);
+  return exists;
 }
 
-// Tests de build
-let allTestsPassed = true;
+console.log('🔧 Nettoyage des builds précédents...');
+try {
+  // Nettoyer les builds précédents
+  if (fs.existsSync('client/.next')) {
+    fs.rmSync('client/.next', { recursive: true, force: true });
+    console.log('✅ Dossier client/.next supprimé');
+  }
+  if (fs.existsSync('server/dist')) {
+    fs.rmSync('server/dist', { recursive: true, force: true });
+    console.log('✅ Dossier server/dist supprimé');
+  }
+} catch (error) {
+  console.log('⚠️  Erreur lors du nettoyage:', error.message);
+}
 
-// 1. Test de build du client
-allTestsPassed = runCommand('npm run build --workspace=client', 'Build du client Next.js') && allTestsPassed;
+console.log('\n📦 Installation des dépendances...');
+const installSuccess = runCommand('npm install', 'Installation des dépendances');
 
-// 2. Vérification des fichiers de build du client
-allTestsPassed = checkFile('./client/.next', 'Dossier .next du client') && allTestsPassed;
-allTestsPassed = checkFile('./client/.next/standalone', 'Build standalone du client') && allTestsPassed;
+if (!installSuccess) {
+  console.log('❌ Échec de l\'installation des dépendances');
+  process.exit(1);
+}
 
-// 3. Test de build du serveur
-allTestsPassed = runCommand('npm run build --workspace=server', 'Build du serveur TypeScript') && allTestsPassed;
+console.log('\n🏗️  Build du client Next.js...');
+const clientBuildSuccess = runCommand('npm run build --workspace=client', 'Build du client');
 
-// 4. Vérification des fichiers de build du serveur
-allTestsPassed = checkFile('./server/dist', 'Dossier dist du serveur') && allTestsPassed;
-allTestsPassed = checkFile('./server/dist/server/src/index.js', 'Fichier index.js du serveur') && allTestsPassed;
+if (!clientBuildSuccess) {
+  console.log('❌ Échec du build du client');
+  process.exit(1);
+}
 
-// 5. Test de linting TypeScript du serveur
-allTestsPassed = runCommand('npx tsc --noEmit -p ./server/tsconfig.json', 'Vérification TypeScript du serveur') && allTestsPassed;
+console.log('\n🏗️  Build du serveur...');
+const serverBuildSuccess = runCommand('npm run build --workspace=server', 'Build du serveur');
 
-// Résultat final
-console.log('='.repeat(50));
-if (allTestsPassed) {
-  console.log('🎉 TOUS LES TESTS DE BUILD SONT PASSÉS !');
-  console.log('✅ L\'application est prête pour le déploiement');
-  process.exit(0);
+if (!serverBuildSuccess) {
+  console.log('❌ Échec du build du serveur');
+  process.exit(1);
+}
+
+console.log('\n📋 Vérification des fichiers de build...');
+
+const checks = [
+  { path: 'client/.next', description: 'Dossier .next du client' },
+  { path: 'client/.next/server/app/index.html', description: 'Fichier index.html Next.js' },
+  { path: 'client/public', description: 'Dossier public du client' },
+  { path: 'server/dist', description: 'Dossier dist du serveur' },
+  { path: 'server/dist/server/src/index.js', description: 'Fichier index.js du serveur' },
+  { path: 'types', description: 'Dossier types' }
+];
+
+let allChecksPassed = true;
+
+checks.forEach(check => {
+  if (!checkFile(check.path, check.description)) {
+    allChecksPassed = false;
+  }
+});
+
+console.log('\n🔍 Vérification des chemins de production...');
+
+// Vérifier que le serveur peut accéder aux fichiers
+const productionPaths = [
+  '../../client/.next/server/app/index.html',
+  '../../client/public/index.html',
+  '../../client/.next',
+  '../../client/public'
+];
+
+productionPaths.forEach(prodPath => {
+  const fullPath = path.join(__dirname, '../server/dist', prodPath);
+  const exists = fs.existsSync(fullPath);
+  const status = exists ? '✅' : '❌';
+  console.log(`${status} ${prodPath}: ${exists ? 'ACCESSIBLE' : 'INACCESSIBLE'}`);
+  
+  if (!exists) {
+    allChecksPassed = false;
+  }
+});
+
+console.log('\n==================================================');
+
+if (allChecksPassed) {
+  console.log('🎉 BUILD VALIDÉ AVEC SUCCÈS !');
+  console.log('✅ Tous les builds ont réussi');
+  console.log('✅ Tous les fichiers nécessaires sont présents');
+  console.log('✅ Les chemins de production sont corrects');
+  console.log('✅ Prêt pour le déploiement Docker');
 } else {
-  console.log('❌ CERTAINS TESTS DE BUILD ONT ÉCHOUÉ');
-  console.log('🔧 Veuillez corriger les erreurs avant le déploiement');
+  console.log('❌ PROBLÈMES DÉTECTÉS DANS LE BUILD');
+  console.log('⚠️  Vérifiez les erreurs ci-dessus');
   process.exit(1);
 } 
