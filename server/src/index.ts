@@ -18,18 +18,28 @@ const log = (level: string, message: string, ...args: any[]) => {
   console.log(`[${timestamp}] [${level.toUpperCase()}] ${message}`, ...args);
 };
 
-// Initialiser Next.js avec le chemin vers le client
-const app = next({ 
-  dev, 
-  hostname: dev ? 'localhost' : '0.0.0.0',
-  port: port,
-  conf: {
-    distDir: '.next'
-  }
-});
-const handle = app.getRequestHandler();
+// Initialiser Next.js seulement en production
+let app: any = null;
+let handle: any = null;
 
-app.prepare().then(() => {
+if (!dev) {
+  // En production, Next.js est servi par le serveur
+  app = next({ 
+    dev: false, 
+    hostname: '0.0.0.0',
+    port: port,
+    conf: {
+      distDir: '.next'
+    }
+  });
+  handle = app.getRequestHandler();
+}
+
+const startServer = async () => {
+  if (app) {
+    await app.prepare();
+  }
+
   const expressApp = express();
   const server = http.createServer(expressApp);
 
@@ -74,7 +84,7 @@ app.prepare().then(() => {
     });
   });
 
-  // Route de test simple pour vérifier que Next.js fonctionne
+  // Route de test simple pour vérifier que le serveur fonctionne
   expressApp.get('/ping', (req, res) => {
     res.status(200).send('pong');
   });
@@ -129,16 +139,32 @@ app.prepare().then(() => {
   const roomService = new RoomService();
   registerGameHandlers(io, roomService);
 
-  // Toutes les routes sont gérées par Next.js
-  expressApp.all('*', (req, res) => {
-    return handle(req, res);
-  });
+  // En production, toutes les routes sont gérées par Next.js
+  // En dev, on ne sert que les API
+  if (!dev && handle) {
+    expressApp.all('*', (req, res) => {
+      return handle(req, res);
+    });
+  } else {
+    // En dev, route par défaut pour indiquer que le serveur fonctionne
+    expressApp.get('/', (req, res) => {
+      res.json({ 
+        message: 'Server is running',
+        environment: 'development',
+        socketUrl: `ws://${hostname}:${port}/socket.io/`,
+        healthCheck: `http://${hostname}:${port}/health`
+      });
+    });
+  }
 
   server.listen(port, hostname, () => {
     log('info', `🚀 Server started successfully!`);
     log('info', `📍 URL: http://${hostname}:${port}`);
     log('info', `🔌 Socket.IO: ws://${hostname}:${port}/socket.io/`);
     log('info', `🌍 Environment: ${dev ? 'Development' : 'Production'}`);
+    if (dev) {
+      log('info', `📱 Client Next.js: http://localhost:3000`);
+    }
   });
 
   // Gestion gracieuse de l'arrêt
@@ -157,7 +183,9 @@ app.prepare().then(() => {
       process.exit(0);
     });
   });
-}).catch((error) => {
+};
+
+startServer().catch((error) => {
   log('error', 'Failed to start server:', error);
   process.exit(1);
 }); 
