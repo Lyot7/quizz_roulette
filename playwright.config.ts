@@ -12,11 +12,13 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.NODE_ENV === 'production' 
+      ? (process.env.PROD_URL || 'https://roulette-next.xyz-agency.com')
+      : 'http://localhost:3000',
     trace: 'on-first-retry',
     video: 'on-first-retry',
-    actionTimeout: 5000,
-    navigationTimeout: 5000,
+    actionTimeout: 10000,
+    navigationTimeout: 10000,
   },
   projects: [
     {
@@ -32,10 +34,18 @@ export default defineConfig({
       use: { ...devices['Desktop Safari'] },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 10000,
-  },
+  webServer: process.env.NODE_ENV === 'production' ? undefined : [
+    {
+      command: 'cd server && npm run dev',
+      url: 'http://localhost:4000/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 15000,
+    },
+    {
+      command: 'cd client && npm run dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+      timeout: 15000,
+    },
+  ],
 }); 

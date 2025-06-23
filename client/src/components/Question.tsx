@@ -35,6 +35,7 @@ export const QuestionComponent: React.FC<QuestionProps> = ({ question, index, to
         {question.answers.map((answer, i) => (
           <label key={i} className={`flex items-center gap-3 p-2 rounded cursor-pointer border transition ${selected.includes(i) ? 'border-blue-500 bg-blue-50' : 'border-neutral-200 bg-neutral-50 hover:border-blue-300'}`}>
             <input
+              data-testid={`answer-${i}`}
               type={question.type === 'single' ? 'radio' : 'checkbox'}
               name="answer"
               checked={selected.includes(i)}
@@ -46,7 +47,12 @@ export const QuestionComponent: React.FC<QuestionProps> = ({ question, index, to
           </label>
         ))}
       </div>
-      <Button type="submit" className="mt-4 w-full" disabled={selected.length === 0 || disabled}>
+      <Button 
+        data-testid="submit-answer-button"
+        type="submit" 
+        className="mt-4 w-full" 
+        disabled={selected.length === 0 || disabled}
+      >
         Valider
       </Button>
     </form>

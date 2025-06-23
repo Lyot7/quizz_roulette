@@ -30,14 +30,14 @@ alwaysApply: true
 - Chaque joueur commence à 7 points
 - À chaque question :
   - Bonne réponse : +1 point
-  - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible)
+  - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible), si le joueur est déjà une cible, le choix est fair entre les 3 autres solutions 
 - La cible peut être visée par un joueur ayant mal répondu à une question, au même titre qu'un choix perdre un point ou jouer à la roulette, 
     - le joueur devenu cible ne peut se faire tirer dessus uniquement les tours suivants sa révélation (pas le tour ou elle est devenue cible)
     - La cible perd 1 point si elle a été visée et le joueur qui l'a visée ne perd rien
-    - Si le joueur cible a bien répondu il ne perd pas de points des joueurs qui l'ont ciblés
+    - Si le joueur cible a bien répondu il gagne un bouclier d'un tour et ne perd pas de points des joueurs qui l'ont ciblés sur ce tour
     - Un joueur cible ne peut pas se tirer dessus lui-même
     - Lorsqu'un joueur répond mal à une question, si la cible a été révélée il a la possibilité de lui tirer dessus pour ne pas perdre de points et en faire perdre 1 à la cible (si celle-ci a mal répondue)
-    - Le bouton pour tirer sur la cible doit s'afficher côté client uniquement lorsque le serveur l'autorise à tirer (mêmes conditions)
+    - Le bouton pour tirer sur la cible doit s'afficher côté client uniquement lorsque le serveur l'autorise à tirer (mêmes conditions donc à partir du moment ou elle a été révélée)
     - L'affichage de l'icône de cible est permanent sur un joueur à partir du moment ou elle a été révélée (pas avant le reveal personne par personne, il doit être affiché en même temps que le résultat de la roulette qui l'a défini comme cible par exemple, pour les rounds suivant l'icôe est affichée h24 sur le joueur)
 
 ## Règles pour les tests Playwright

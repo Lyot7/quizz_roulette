@@ -271,6 +271,7 @@ export default function RoomPage() {
           <div className="w-full flex flex-col items-center gap-4 mt-4">
             {isMJ ? (
               <button
+                data-testid="start-game-button"
                 className="px-6 py-3 rounded bg-green-600 text-white font-bold shadow hover:bg-green-700 transition"
                 onClick={() => {
                   console.log('[MJ] Emitting start_game', room.id, socket);
@@ -327,14 +328,18 @@ export default function RoomPage() {
                   <div className="mt-4 flex flex-col gap-2 items-center">
                     <div className="text-base text-neutral-700 mb-2">Que veux-tu faire ?</div>
                     <div className="flex gap-4 flex-wrap justify-center">
-                      <Button onClick={() => {
+                      <Button 
+                        data-testid="lose-1-point-button"
+                        onClick={() => {
                         if (!socket || !socket.emit) return;
                         socket.emit('roulette_choice', room.id, 'lose1', (res: any) => {
                           setRouletteResult(res.rouletteResult || 'Tu as perdu 1 point.');
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-red-500 hover:bg-red-600 text-white">Perdre 1 point</Button>
-                      <Button onClick={() => {
+                      <Button 
+                        data-testid="roulette-button"
+                        onClick={() => {
                         if (!socket || !socket.emit) return;
                         socket.emit('roulette_choice', room.id, 'roulette', (res: any) => {
                           setRouletteResult('Et la sentence est irrévocable.');
@@ -348,18 +353,25 @@ export default function RoomPage() {
                             // Vérifier que :
                             // 1. Le round actuel est strictement supérieur au round où la cible a été révélée
                             // 2. Le round actuel n'est pas le round de révélation
+                            // 3. La cible existe et est active
                             const canShoot = targetRound !== null && 
                                             currentQuestion?.index > targetRound && 
-                                            currentQuestion?.index !== targetRound;
+                                            currentQuestion?.index !== targetRound &&
+                                            target.id !== myId;
+                            
+                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}`);
                             
                             return canShoot && (
                               <Button
                                 key={target.id}
+                                data-testid="shoot-target-button"
                                 onClick={() => {
                                   if (!socket || !socket.emit) return;
+                                  console.log(`[Target UI] Shooting at target ${target.name}`);
                                   setHasShotTarget(true);
                                   setShotTargetName(target.name);
                                   socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
+                                    console.log(`[Target UI] Shot result:`, res);
                                     setLastResult(r => r ? { ...r, points: res.points } : r);
                                     setRouletteResult(`Vous avez tiré sur ${target.name}`);
                                   });
@@ -432,6 +444,11 @@ export default function RoomPage() {
                         <FaCrosshairs />
                       </span>
                     )}
+                    {result.hasShield && (
+                      <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                        🛡️
+                      </span>
+                    )}
                   </div>
                   <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || idx > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : 'text-neutral-800')}`}>{result.name}</span>
                   {currentResultIndex !== -1 && idx <= currentResultIndex ? (
@@ -446,6 +463,12 @@ export default function RoomPage() {
                               : result.rouletteResult || 'Roulette : rien ne se passe'}
                       </span>
                       <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
+                      {result.hasShield && (
+                        <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
+                      )}
+                      {result.shotTargetThisRound && (
+                        <span className="text-red-600 text-sm font-semibold">🎯 A tiré sur la cible</span>
+                      )}
                     </>
                   ) : (
                     <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
@@ -512,7 +535,7 @@ export default function RoomPage() {
                     )}
                   </div>
                   <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
-                  <span className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
+                  <span data-testid="player-score" className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
                 </div>
               );
             })}

@@ -33,6 +33,7 @@ export default function CreateGame() {
         <div className="w-full flex flex-col gap-4 bg-white rounded-lg shadow p-6">
           <label className="font-medium text-neutral-700">Pseudo</label>
           <input
+            data-testid="pseudo-input"
             className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-neutral-400"
             value={pseudo}
             onChange={e => setPseudo(e.target.value)}
@@ -42,7 +43,13 @@ export default function CreateGame() {
           />
           <label className="font-medium text-neutral-700 mt-4">Photo de profil (optionnel)</label>
           <WebcamCapture onCapture={setPhoto} onSkip={() => setPhoto(null)} />
-          <Button className="mt-6 w-full" onClick={handleCreateRoom} loading={loading} disabled={!pseudo || !socket}>
+          <Button 
+            data-testid="create-room-button"
+            className="mt-6 w-full" 
+            onClick={handleCreateRoom} 
+            loading={loading} 
+            disabled={!pseudo || !socket}
+          >
             Créer la partie
           </Button>
         </div>

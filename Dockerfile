@@ -22,6 +22,9 @@ RUN npm run build
 FROM node:18-alpine AS production
 WORKDIR /app
 
+# Installation des dépendances système nécessaires
+RUN apk add --no-cache bash
+
 COPY package*.json ./
 RUN npm ci --omit=dev
 
@@ -37,6 +40,10 @@ COPY --from=server-builder /app/server/dist ./server/dist
 COPY --from=server-builder /app/server/node_modules ./server/node_modules
 COPY --from=server-builder /app/types ./types
 
+# Copie du script de démarrage
+COPY start.sh ./
+RUN chmod +x start.sh
+
 # Variables d'environnement
 ENV NODE_ENV=production
 ENV PORT=4000
@@ -44,4 +51,5 @@ ENV NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
 
 EXPOSE 4000
 
-CMD ["node", "server/dist/server/src/index.js"]
+# Utiliser le script de démarrage explicite
+CMD ["./start.sh"]

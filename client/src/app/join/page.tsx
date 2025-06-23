@@ -108,6 +108,7 @@ export default function JoinGame() {
           <div className="flex flex-col gap-4">
             <label className="font-medium text-neutral-700">Pseudo *</label>
             <input
+              data-testid="pseudo-input"
               className="border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
               value={pseudo}
               onChange={e => setPseudo(e.target.value)}
@@ -128,6 +129,7 @@ export default function JoinGame() {
             <label className="font-medium text-neutral-700 mb-2 block">Option 1: Entrer un code de room</label>
             <div className="flex gap-2">
               <input
+                data-testid="room-id-input"
                 className="flex-1 border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
                 value={roomId}
                 onChange={e => setRoomId(e.target.value)}
@@ -135,6 +137,7 @@ export default function JoinGame() {
                 maxLength={8}
               />
               <Button 
+                data-testid="join-room-button"
                 onClick={() => handleJoinRoom()} 
                 loading={loading} 
                 disabled={!pseudo || !roomId || !socket || !connected}

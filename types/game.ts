@@ -7,6 +7,7 @@ export interface Player {
   points: number;
   status: PlayerStatus;
   isTarget?: boolean;
+  hasShield?: boolean;
 }
 
 export interface PlayerStats {
@@ -60,6 +61,10 @@ export interface PlayerRoundResult {
   eliminated?: boolean;
   rouletteResult?: string;
   isTarget?: boolean;
+  targetRound?: number;
+  shotTargetThisRound?: boolean;
+  hasShield?: boolean;
+  stats?: PlayerStats;
 }
 
 /**

@@ -298,8 +298,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         return;
       }
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
+      
       // Réinitialise le flag shotTargetThisRound pour tous les joueurs au début du choix
       room.players.forEach((p: Player) => { (p as any)._shotTargetThisRound = false; });
+      
       if (choice === 'lose1') {
         player.points -= 1;
         (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
@@ -365,32 +367,59 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         });
       } else if (choice === 'shoot') {
         // Gestion du tir sur la cible
+        console.log(`[Target] Player ${player.name} (${player.id}) attempting to shoot target`);
         const target = room.players.find((p: Player) => p.isTarget && p.status === 'active');
         if (!target) {
+          console.log(`[Target] No target available for shooting`);
           callback({ points: player.points, error: 'Aucune cible à viser.' });
           return;
         }
+        console.log(`[Target] Found target: ${target.name} (${target.id})`);
+        
         if (target.id === player.id) {
+          console.log(`[Target] Player trying to shoot themselves`);
           callback({ points: player.points, error: 'Tu ne peux pas te tirer dessus toi-même.' });
           return;
         }
+        
         // Vérifie si la cible peut être visée (round actuel > round où elle est devenue cible)
         const targetRound = (target as any)._targetRound;
+        console.log(`[Target] Current round: ${room.currentQuestionIndex}, Target round: ${targetRound}`);
         if (typeof targetRound === 'number' && room.currentQuestionIndex <= targetRound) {
+          console.log(`[Target] Target cannot be shot this round (protection period)`);
           callback({ points: player.points, error: 'La cible ne peut pas être visée au round où elle est devenue cible.' });
           return;
         }
+        
         // Vérifie si le joueur a déjà tiré sur la cible ce round
         if ((target as any)._shotThisRound?.includes(player.id)) {
+          console.log(`[Target] Player already shot target this round`);
           callback({ points: player.points, error: 'Tu as déjà tiré sur la cible ce round.' });
           return;
         }
-        if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
-        target.points -= 1;
-        (player as any)['_rouletteResult'] = `Tu as tiré sur la cible.`;
-        (player as any)._lastCorrect = false;
-        (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
-        (target as any)._lastCorrect = false;
+        
+        // Vérifie si la cible a un bouclier (a bien répondu ce round)
+        const targetAnsweredCorrectly = !!(target as any)._lastCorrect;
+        console.log(`[Target] Target answered correctly: ${targetAnsweredCorrectly}, has shield: ${targetAnsweredCorrectly}`);
+        
+        if (targetAnsweredCorrectly) {
+          // La cible a un bouclier, elle ne perd pas de points
+          console.log(`[Target] Target has shield - no damage taken`);
+          (player as any)['_rouletteResult'] = `Tu as tiré sur la cible, mais elle avait un bouclier !`;
+          (player as any)._lastCorrect = false;
+          (target as any)['_rouletteResult'] = 'Tu as été visé mais ton bouclier t\'a protégé !';
+          (target as any)._lastCorrect = targetAnsweredCorrectly; // Garde le statut correct
+        } else {
+          // La cible n'a pas de bouclier, elle perd 1 point
+          console.log(`[Target] Target has no shield - taking damage`);
+          if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
+          target.points -= 1;
+          (player as any)['_rouletteResult'] = `Tu as tiré sur la cible.`;
+          (player as any)._lastCorrect = false;
+          (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
+          (target as any)._lastCorrect = false;
+        }
+        
         room.answersGiven.push(player.id);
         // MAJ stats : points donnés à la cible
         if (room.playerStats && room.playerStats[player.id]) {
@@ -404,11 +433,18 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         // Marquer que ce joueur a tiré sur la cible ce round
         (target as any)._shotThisRound = (target as any)._shotThisRound || [];
         (target as any)._shotThisRound.push(player.id);
-        // Vérifie élimination de la cible
-        const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
-        if (eliminated) {
-          target.isTarget = false;
+        
+        console.log(`[Target] Shot completed. Target points: ${target.points}, Player points: ${player.points}`);
+        
+        // Vérifie élimination de la cible seulement si elle a perdu des points
+        if (!targetAnsweredCorrectly) {
+          const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
+          if (eliminated) {
+            target.isTarget = false;
+            console.log(`[Target] Target eliminated, removing target status`);
+          }
         }
+        
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players,
@@ -417,6 +453,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           id: room.id,
         });
       }
+      
       // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point OU shoot)
       (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
       room.answersGiven = room.answersGiven || [];
@@ -435,6 +472,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           targetRound: (p as any)._targetRound,
           stats: room.playerStats ? room.playerStats[p.id] : undefined,
           shotTargetThisRound: !!(p as any)._shotTargetThisRound,
+          hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
