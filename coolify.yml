@@ -1,16 +1,14 @@
 # Configuration Coolify - Roulette Russe Quiz
-# Architecture unifiée : un seul conteneur Docker
+# Déploiement Node.js standard avec npm
 
 # === CONFIGURATION RECOMMANDÉE POUR COOLIFY ===
-# Build Command: docker build --no-cache -t roulette-russe .
-# Start Command: docker run -p 4000:4000 roulette-russe
+# Build Command: npm run build
+# Start Command: npm start
 # Port: 4000
 # Environment: production
 
-# === VARIABLES D'ENVIRONNEMENT (optionnelles) ===
-# NODE_ENV=production (déjà défini dans Dockerfile)
-# PORT=4000 (déjà défini dans Dockerfile)
-# NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com (déjà défini)
+# === AUCUNE VARIABLE D'ENVIRONNEMENT NÉCESSAIRE ===
+# Toutes les valeurs sont hardcodées dans le code
 
 # === HEALTH CHECKS ===
 # Health Check URL: /health
@@ -25,28 +23,32 @@
 # GET / - Application Next.js (interface utilisateur)
 # WebSocket /socket.io/ - Communication temps réel
 
-# === TROUBLESHOOTING ===
-# Erreur 503: Vérifier que le port 4000 est exposé
-# Build échoue: Vérifier les logs Docker
-# Health check échoue: Vérifier /health endpoint
-# WebSocket ne fonctionne pas: Vérifier CORS et variables d'environnement
-
 # === ARCHITECTURE ===
 # - Serveur Express + Socket.IO (port 4000)
 # - Application Next.js intégrée (même port)
 # - API REST pour health checks
 # - WebSocket pour le jeu en temps réel
-# - Tout fonctionne dans un seul conteneur
+# - Déploiement Node.js standard (pas Docker)
+# - Configuration hardcodée (pas de variables d'environnement)
+
+# === COMMANDES DE DÉPLOIEMENT ===
+# 1. npm install (automatique)
+# 2. npm run build (Build Command)
+# 3. npm start (Start Command)
 
 # === LOGS ATTENDUS AU DÉMARRAGE ===
-# === Starting Roulette Russe Quiz Application ===
-# Node version: v18.x.x
-# Environment: production
-# Port: 4000
 # 🚀 Server started successfully!
 # 📍 URL: http://0.0.0.0:4000
 # 🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
 # 🌍 Environment: Production
+# 🔗 Socket URL: https://roulette-next.xyz-agency.com
+# ✅ Ready for Coolify deployment with npm commands
 
-# Plus de configuration docker-compose nécessaire
-# Coolify utilisera le Dockerfile principal automatiquement 
+# === TROUBLESHOOTING ===
+# Erreur 503: Vérifier que le port 4000 est libre
+# Build échoue: Vérifier npm run build en local
+# Health check échoue: Vérifier /health endpoint
+# WebSocket ne fonctionne pas: Vérifier CORS (autorisé pour toutes origines)
+
+# === TEST EN LOCAL ===
+# ./test-npm.sh - Test complet avec npm run build && npm start 

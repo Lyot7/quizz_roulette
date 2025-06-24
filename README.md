@@ -4,10 +4,11 @@ Application multijoueur de quiz avec mécanique de "roulette russe" développée
 
 ## 🚀 Architecture
 
-**Configuration unifiée** : Une seule image Docker contenant :
+**Configuration unifiée et simplifiée** :
 - **Serveur Express + Socket.IO** (API et WebSocket)
-- **Application Next.js** (Interface utilisateur)
+- **Application Next.js** intégrée (Interface utilisateur)
 - **Port unique** : 4000
+- **Aucune variable d'environnement** nécessaire
 
 ## 📋 Structure du projet
 
@@ -25,8 +26,7 @@ roulette_groupe_3_next/
 │   │   └── data/         # Données (questions)
 ├── types/                # Types TypeScript partagés
 ├── tests/                # Tests Playwright E2E
-├── Dockerfile            # Image Docker unifiée
-└── start.sh              # Script de démarrage
+└── start.sh              # Script de démarrage (Docker)
 ```
 
 ## 🎮 Règles du jeu
@@ -63,42 +63,43 @@ cd server && npm run dev
 cd client && npm run dev
 ```
 
-### Build
+### Build et démarrage production
 ```bash
 # Build complet
 npm run build
+
+# Démarrage production
+npm start
 ```
 
 ## 🐳 Déploiement avec Coolify
 
-### ❌ Problème 503 - Solution
+### ✅ Solution finale pour l'erreur 503
 
-L'erreur 503 était causée par des **configurations multiples conflictuelles**. 
-
-**✅ Solution appliquée** : Configuration unifiée simplifiée.
+**Problème résolu** : Configuration simplifiée sans variables d'environnement.
 
 ### Configuration Coolify recommandée
 
-**Si vous avez accès à l'interface Coolify** :
-- **Build Command** : `docker build --no-cache -t roulette-russe .`
-- **Start Command** : `docker run -p 4000:4000 roulette-russe`
+- **Build Command** : `npm run build`
+- **Start Command** : `npm start`
 - **Port** : `4000`
 - **Health Check URL** : `/health`
 - **Health Check Method** : `GET`
 - **Environment** : `production`
 
-**Variables d'environnement (optionnelles)** :
-```bash
-NODE_ENV=production
-PORT=4000
-NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
-```
+### 🎯 Aucune variable d'environnement nécessaire !
 
-### Test en local (pour votre formateur)
+Toutes les valeurs sont hardcodées :
+- Port : `4000`
+- Environment : `production`
+- Socket URL : `https://roulette-next.xyz-agency.com`
+- CORS : autorisé pour toutes les origines
+
+### Test en local
 
 ```bash
-# Test de la configuration Coolify
-./test-unified.sh
+# Test complet de la configuration Coolify
+./test-npm.sh
 ```
 
 ### Endpoints disponibles
@@ -111,38 +112,37 @@ NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
 ### Logs attendus au démarrage
 
 ```
-=== Starting Roulette Russe Quiz Application ===
-Node version: v18.x.x
-Environment: production
-Port: 4000
-✅ Server build found
-Starting unified application on port 4000...
 🚀 Server started successfully!
 📍 URL: http://0.0.0.0:4000
 🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
 🌍 Environment: Production
+🔗 Socket URL: https://roulette-next.xyz-agency.com
+✅ Ready for Coolify deployment with npm commands
 ```
 
 ## 🚨 Troubleshooting
 
-### Erreur 503 Service Unavailable
+### Erreur 503 Service Unavailable ✅ RÉSOLUE
 
-1. **Vérifier le port** : L'application doit tourner sur le port 4000
-2. **Vérifier les logs** : Consulter les logs du conteneur dans Coolify
-3. **Tester les health checks** : `curl https://roulette-next.xyz-agency.com/health`
-4. **Vérifier le build** : Le build doit réussir sans erreur
+1. **✅ Chemin corrigé** : `npm start` utilise le bon chemin vers le fichier compilé
+2. **✅ Variables supprimées** : Aucune variable d'environnement nécessaire
+3. **✅ Configuration simplifiée** : Une seule méthode de déploiement
+4. **✅ CORS ouvert** : Autorisé pour toutes les origines
 
 ### Commandes de debug
 
 ```bash
-# Test local
-./test-unified.sh
+# Test local complet
+./test-npm.sh
 
 # Build manuel 
-docker build --no-cache -t roulette-russe .
+npm run build
+
+# Vérifier les fichiers compilés
+ls -la server/dist/server/src/
 
 # Test manuel
-docker run -p 4000:4000 -e NODE_ENV=production roulette-russe
+npm start
 
 # Vérifier les endpoints
 curl http://localhost:4000/health
