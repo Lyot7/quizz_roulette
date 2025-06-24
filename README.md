@@ -1,103 +1,49 @@
-# Quiz Roulette Russe - Groupe 3
+# 🎲 Roulette Russe Quiz
 
-Application Next.js + Node.js/Socket.IO pour un jeu de quiz multijoueur avec mécanique de "roulette russe".
+Application multijoueur de quiz avec mécanique de "roulette russe" développée en Next.js et Node.js/Socket.IO.
 
-## 🚀 Déploiement Production
+## 🚀 Architecture
 
-### Problème résolu
-L'erreur `/bin/bash: -c: option requires an argument` a été corrigée en séparant l'architecture client/serveur.
+**Configuration unifiée** : Une seule image Docker contenant :
+- **Serveur Express + Socket.IO** (API et WebSocket)
+- **Application Next.js** (Interface utilisateur)
+- **Port unique** : 4000
 
-### Architecture de Production
-- **Serveur** : Node.js + Express + Socket.IO (Port 4000)
-- **Client** : Next.js standalone (Port 3000)
-- **Communication** : WebSocket entre client et serveur
-
-### Déploiement avec Coolify
-
-#### Option 1 : Docker Compose (Recommandé)
-```bash
-# Dans Coolify, utiliser le fichier docker-compose.yml
-docker-compose up --build -d
-```
-
-#### Option 2 : Services séparés
-1. **Service Serveur** (Port 4000)
-   - Build: `docker build --no-cache -f Dockerfile.server -t roulette-server .`
-   - Start: `docker run -p 4000:4000 roulette-server`
-   - Health: `/health`
-
-2. **Service Client** (Port 3000)
-   - Build: `docker build --no-cache -f Dockerfile.client -t roulette-client .`
-   - Start: `docker run -p 3000:3000 roulette-client`
-   - Health: `/`
-
-### Variables d'environnement
-```bash
-NODE_ENV=production
-PORT=4000  # ou 3000 selon le service
-NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
-```
-
-## 🧪 Tests
-
-### Tests locaux
-```bash
-# Tests unitaires
-npm test
-
-# Tests E2E dev
-npm run test:e2e:dev
-
-# Tests E2E prod
-npm run test:e2e:prod
-
-# Test production local
-./test-production.sh
-```
-
-### Tests Playwright
-- **Dev** : `tests/e2e/dev/` - Tests contre localhost:3000/4000
-- **Prod** : `tests/e2e/prod/` - Tests contre production
-- **Configuration** : `playwright.dev.config.ts` et `playwright.prod.config.ts`
-
-## 🏗️ Structure du projet
+## 📋 Structure du projet
 
 ```
-├── client/                 # Application Next.js
+roulette_groupe_3_next/
+├── client/                # Application Next.js
+│   ├── src/app/          # Pages et composants
+│   ├── src/components/   # Composants réutilisables
+│   ├── src/context/      # Contextes React
+│   └── public/           # Assets statiques
+├── server/               # Serveur Node.js + Socket.IO
 │   ├── src/
-│   │   ├── app/           # Pages Next.js 13+
-│   │   ├── components/    # Composants React
-│   │   ├── hooks/         # Hooks personnalisés
-│   │   └── context/       # Contextes React
-│   └── public/            # Assets statiques
-├── server/                # Serveur Node.js + Socket.IO
-│   ├── src/
-│   │   ├── controllers/   # Contrôleurs Socket.IO
-│   │   ├── services/      # Services métier
-│   │   └── data/          # Données (questions)
-├── types/                 # Types TypeScript partagés
-├── tests/                 # Tests Playwright E2E
-├── Dockerfile.server      # Image serveur
-├── Dockerfile.client      # Image client
-└── docker-compose.yml     # Orchestration
+│   │   ├── controllers/  # Contrôleurs Socket.IO
+│   │   ├── services/     # Services métier
+│   │   └── data/         # Données (questions)
+├── types/                # Types TypeScript partagés
+├── tests/                # Tests Playwright E2E
+├── Dockerfile            # Image Docker unifiée
+└── start.sh              # Script de démarrage
 ```
 
 ## 🎮 Règles du jeu
 
 - Chaque joueur commence à 7 points
 - Questions à choix multiples
-- Bonne réponse : +1 point
-- Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe
-- Roulette russe : aléatoire (rien, -2, -8, ou devenir cible)
-- Cible : peut être visée par d'autres joueurs
-- Bouclier : protection temporaire pour les cibles qui répondent correctement
+- **Bonne réponse** : +1 point
+- **Mauvaise réponse** : choix entre perdre 1 point OU jouer à la roulette russe
+- **Roulette russe** : aléatoire (rien, -2, -8, ou devenir cible)
+- **Cible** : peut être visée par d'autres joueurs
+- **Bouclier** : protection temporaire pour les cibles qui répondent correctement
 
-## 🔧 Développement
+## 🔧 Développement local
 
 ### Prérequis
 - Node.js 18+
-- npm ou yarn
-- Docker (pour les tests de production)
+- npm
 
 ### Installation
 ```bash
@@ -105,80 +51,143 @@ npm run test:e2e:prod
 npm install
 cd client && npm install
 cd ../server && npm install
-
-# Variables d'environnement
-cp .env.example .env
 ```
 
-### Démarrage local
+### Démarrage
 ```bash
+# Démarrage séparé (développement)
 # Terminal 1 - Serveur
 cd server && npm run dev
 
-# Terminal 2 - Client
+# Terminal 2 - Client  
 cd client && npm run dev
 ```
 
 ### Build
 ```bash
-# Build serveur
-cd server && npm run build
-
-# Build client
-cd client && npm run build
+# Build complet
+npm run build
 ```
 
-## 📊 Monitoring
+## 🐳 Déploiement avec Coolify
 
-### Health Checks
-- **Serveur** : `GET /health` - Informations détaillées
-- **Client** : `GET /` - Page d'accueil
+### ❌ Problème 503 - Solution
 
-### Logs
+L'erreur 503 était causée par des **configurations multiples conflictuelles**. 
+
+**✅ Solution appliquée** : Configuration unifiée simplifiée.
+
+### Configuration Coolify recommandée
+
+**Si vous avez accès à l'interface Coolify** :
+- **Build Command** : `docker build --no-cache -t roulette-russe .`
+- **Start Command** : `docker run -p 4000:4000 roulette-russe`
+- **Port** : `4000`
+- **Health Check URL** : `/health`
+- **Health Check Method** : `GET`
+- **Environment** : `production`
+
+**Variables d'environnement (optionnelles)** :
 ```bash
-# Serveur
-docker logs roulette-server
+NODE_ENV=production
+PORT=4000
+NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
+```
 
-# Client
-docker logs roulette-client
+### Test en local (pour votre formateur)
 
-# Tous les services
-docker-compose logs -f
+```bash
+# Test de la configuration Coolify
+./test-unified.sh
+```
+
+### Endpoints disponibles
+
+- **`GET /health`** - Health check détaillé (pour Coolify)
+- **`GET /ping`** - Test simple de réponse  
+- **`GET /`** - Application Next.js complète
+- **`WebSocket /socket.io/`** - Communication temps réel
+
+### Logs attendus au démarrage
+
+```
+=== Starting Roulette Russe Quiz Application ===
+Node version: v18.x.x
+Environment: production
+Port: 4000
+✅ Server build found
+Starting unified application on port 4000...
+🚀 Server started successfully!
+📍 URL: http://0.0.0.0:4000
+🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
+🌍 Environment: Production
 ```
 
 ## 🚨 Troubleshooting
 
-### Erreur bash
-- ✅ **Corrigé** : Scripts de démarrage explicites
-- ✅ **Corrigé** : Installation de bash dans Alpine
+### Erreur 503 Service Unavailable
 
-### Erreur Next.js
-- ✅ **Corrigé** : Mode standalone configuré
-- ✅ **Corrigé** : Architecture séparée client/serveur
+1. **Vérifier le port** : L'application doit tourner sur le port 4000
+2. **Vérifier les logs** : Consulter les logs du conteneur dans Coolify
+3. **Tester les health checks** : `curl https://roulette-next.xyz-agency.com/health`
+4. **Vérifier le build** : Le build doit réussir sans erreur
 
-### Erreur Socket.IO
-- ✅ **Corrigé** : CORS configuré pour production
-- ✅ **Corrigé** : Variables d'environnement correctes
+### Commandes de debug
 
-## 📝 Notes importantes
+```bash
+# Test local
+./test-unified.sh
 
-- **Architecture séparée** : Client et serveur dans des conteneurs distincts
-- **WebSockets** : Communication temps réel via Socket.IO
-- **Pas de base de données** : Questions stockées en JSON
-- **PWA** : Support installation progressive (désactivé temporairement)
-- **Tests robustes** : Playwright avec sélecteurs data-testid
+# Build manuel 
+docker build --no-cache -t roulette-russe .
 
-## 🔄 Mise à jour
+# Test manuel
+docker run -p 4000:4000 -e NODE_ENV=production roulette-russe
 
-1. Pousser les changements sur Git
-2. Coolify détectera automatiquement les changements
-3. Les builds Docker seront relancés
-4. Les conteneurs seront redémarrés
+# Vérifier les endpoints
+curl http://localhost:4000/health
+curl http://localhost:4000/ping
+curl http://localhost:4000/
+```
 
-## 📞 Support
+## 📱 Fonctionnalités
 
-En cas de problème :
-1. Vérifier les logs des conteneurs
-2. Tester les health checks
-3. Vérifier la connectivité réseau
-4. Consulter le guide de déploiement (`DEPLOYMENT.md`)
+### Implémentées ✅
+- Création de partie (room)
+- Inscription des joueurs (pseudo + photo)
+- WebSocket pour la gestion des points et états
+- Accès refusé si éliminé/non inscrit
+- Rooms multiples simultanées
+- Questions/réponses dans le désordre
+- Page hors-ligne
+- Logique de la roulette russe complète
+- Système de cible et bouclier
+
+### Bonus (si temps) 🎯
+- Notification push
+- Installation PWA
+- Changement de règles dynamique
+- Blocage anti-triche
+- Export CSV des stats
+
+## 🧪 Tests
+
+```bash
+# Tests E2E Playwright
+npm run test:e2e
+
+# Tests de développement
+npm run test:e2e:dev
+
+# Tests de production
+npm run test:e2e:prod
+```
+
+## 🔗 Liens
+
+- **Production** : https://roulette-next.xyz-agency.com/
+- **Repository** : Projet d'école hébergé par le formateur
+
+---
+
+*Projet développé dans le cadre de la formation à MyDigitalSchool*

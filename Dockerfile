@@ -18,12 +18,12 @@ COPY types /app/types
 COPY tsconfig.root.json /app/
 RUN npm run build
 
-# Étape 3: Image de production avec Next.js standalone
+# Étape 3: Image de production unifiée
 FROM node:18-alpine AS production
 WORKDIR /app
 
 # Installation des dépendances système nécessaires
-RUN apk add --no-cache bash
+RUN apk add --no-cache bash curl
 
 # Copie du build Next.js standalone
 COPY --from=client-builder /app/client/.next/standalone ./
@@ -42,9 +42,13 @@ RUN chmod +x start.sh
 # Variables d'environnement
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+ENV NEXT_PUBLIC_SOCKET_URL=https://roulette-next.xyz-agency.com
+
+# Health check pour Coolify
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:4000/health || exit 1
 
 EXPOSE 4000
 
-# Utiliser le script de démarrage explicite
+# Utiliser le script de démarrage
 CMD ["./start.sh"]
