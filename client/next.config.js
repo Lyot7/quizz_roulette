@@ -23,6 +23,10 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  // Ensure proper asset handling in production
+  assetPrefix: process.env.NODE_ENV === 'production' ? '' : undefined,
+  // Configure for production deployment
+  serverExternalPackages: [],
   // Configuration des headers de sécurité
   async headers() {
     return [

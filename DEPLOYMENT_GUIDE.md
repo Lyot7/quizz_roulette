@@ -1,10 +1,10 @@
 # 🚀 Guide de Déploiement - Roulette Russe Quiz
 
-## ✅ Architecture Nettoyée et Optimisée
+## ✅ Architecture Production Optimisée
 
-Votre application a été **complètement restructurée** pour un déploiement optimal sur Coolify avec une architecture monorepo propre.
+Votre application a été **complètement restructurée** pour un déploiement optimal sur Coolify avec une architecture monorepo propre et un script de démarrage production dédié.
 
-## 🏗️ Nouvelle Architecture
+## 🏗️ Architecture Finale
 
 ### Structure Simplifiée
 ```
@@ -22,17 +22,19 @@ roulette_groupe_3_next/
 │   ├── src/data/          # Données (questions)
 │   └── src/utils/         # Utilitaires
 ├── types/                 # Types TypeScript partagés
+├── start-production.js    # Script de démarrage production
 └── package.json          # Configuration monorepo
 ```
 
-### Avantages de la Nouvelle Architecture
+### Avantages de l'Architecture Finale
 - ✅ **Serveur unifié** : Express + Socket.IO + Next.js sur le même port
-- ✅ **Build simplifié** : Plus de Docker, déploiement Node.js natif
+- ✅ **Script production dédié** : Gestion automatique de l'environnement
+- ✅ **Build automatique** : Avec postinstall
 - ✅ **Types centralisés** : Partage TypeScript entre client/serveur
-- ✅ **Scripts optimisés** : Build automatique avec postinstall
 - ✅ **Configuration propre** : Import aliases cohérents
+- ✅ **CORS sécurisé** : Configuration production spécifique
 
-## 🌐 Configuration Coolify
+## 🌐 Configuration Coolify Finale
 
 ### Paramètres de Déploiement
 ```
@@ -53,7 +55,7 @@ Retries: 3
 
 ### Variables d'Environnement
 ```
-NODE_ENV=production
+NODE_ENV=production (automatique)
 PORT=4000 (optionnel, défaut: 4000)
 ```
 
@@ -67,7 +69,7 @@ npm run dev          # Démarrage client + serveur
 ### Production
 ```bash
 npm run build        # Build complet (server + client)
-npm start           # Démarrage production
+npm start           # Démarrage production (script dédié)
 npm run clean       # Nettoyage des builds
 ```
 
@@ -80,7 +82,7 @@ npm run test:e2e    # Tests E2E Playwright
 ## 📋 Endpoints Disponibles
 
 ### API REST
-- `GET /health` - Health check pour Coolify
+- `GET /health` - Health check détaillé pour Coolify
 - `GET /ping` - Test de connectivité
 
 ### Application
@@ -96,12 +98,19 @@ npm run test:e2e    # Tests E2E Playwright
 ## 🎯 Logs de Démarrage Attendus
 
 ```
+🚀 Starting Roulette Russe Quiz in PRODUCTION mode...
+📁 Working directory: /app
+🌍 Environment: production
+🔧 Node version: v22.15.0
+✅ All required files found
 Starting Roulette Russe Quiz in PRODUCTION mode...
+Client directory: /app/client
 Next.js application prepared successfully
 🚀 Server started successfully!
 📍 URL: http://0.0.0.0:4000
 🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
 🌍 Environment: production
+📁 Client directory: /app/client
 ✅ Ready for Coolify deployment
 ```
 
@@ -115,7 +124,7 @@ npm run clean
 # Installation et build
 npm install
 
-# Test du serveur
+# Test du serveur production
 npm start
 
 # Tests des endpoints
@@ -126,39 +135,45 @@ curl http://localhost:4000/
 
 ### Résultats Attendus
 - ✅ Build sans erreur
-- ✅ Serveur démarre sur port 4000
-- ✅ Health check retourne JSON valide
+- ✅ Serveur démarre en mode production
+- ✅ Health check retourne JSON avec environment: "production"
 - ✅ Ping retourne "pong"
 - ✅ Page d'accueil accessible
+- ✅ CORS configuré pour production
 
 ## 🚨 Résolution de Problèmes
 
-### Erreur de Build
+### Erreur 502 Bad Gateway
 ```bash
-# Nettoyer et rebuilder
+# Vérifier le build
 npm run clean
 npm install
+
+# Vérifier les logs de démarrage
+# S'assurer que NODE_ENV=production est défini
 ```
 
 ### Erreur de Port
 - Vérifier que le port 4000 est libre
 - Vérifier la variable PORT dans Coolify
 
-### Erreur de Health Check
-- Vérifier que le serveur démarre correctement
-- Vérifier les logs de démarrage
+### Erreur de Fichiers
+- Vérifier que `server/dist/server/src/index.js` existe
+- Vérifier que `client/` existe
+- Vérifier que `client/.next/` existe après build
 
-### Erreur WebSocket
-- Vérifier que Socket.IO est configuré
-- Vérifier les logs de connexion
+### Erreur Next.js
+- Vérifier que le build client s'est bien passé
+- Vérifier les logs de compilation Next.js
 
 ## 📊 Monitoring
 
-### Métriques Disponibles
+### Métriques Disponibles via /health
 - Uptime du serveur
 - Utilisation mémoire
 - Connexions WebSocket actives
 - Version de l'application
+- Répertoire client utilisé
 
 ### Logs Importants
 - Connexions/déconnexions WebSocket
@@ -168,19 +183,21 @@ npm install
 
 ## 🎉 Déploiement Réussi
 
-Avec cette nouvelle architecture, votre application devrait se déployer **parfaitement** sur Coolify avec :
+Avec cette architecture finale, votre application devrait se déployer **parfaitement** sur Coolify avec :
 
 - ✅ **Build automatique** lors de l'installation
 - ✅ **Serveur unifié** sur un seul port
+- ✅ **Mode production** automatique
 - ✅ **Health checks** fonctionnels
 - ✅ **WebSocket** temps réel
 - ✅ **Interface Next.js** complète
 - ✅ **Types TypeScript** partagés
 - ✅ **Configuration propre** et maintenable
+- ✅ **CORS sécurisé** pour production
 
 ## 🔗 URL de Production
 https://roulette-next.xyz-agency.com
 
 ---
 
-*Architecture optimisée pour un déploiement fiable et maintenable sur Coolify* 
+*Architecture optimisée et testée pour un déploiement fiable sur Coolify* 

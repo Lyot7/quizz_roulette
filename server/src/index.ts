@@ -22,12 +22,19 @@ async function startServer() {
   try {
     log('info', `Starting Roulette Russe Quiz in ${dev ? 'DEVELOPMENT' : 'PRODUCTION'} mode...`);
 
+    // Determine client directory path
+    const clientDir = dev 
+      ? path.join(__dirname, '../../client')
+      : path.join(process.cwd(), 'client');
+
+    log('info', `Client directory: ${clientDir}`);
+
     // Initialize Next.js
     const nextApp = next({
       dev,
-      dir: path.join(__dirname, '../../client'),
+      dir: clientDir,
       hostname,
-      port: port + 1, // Next.js will use port 4001 internally
+      port, // Use same port for production
     });
 
     const handle = nextApp.getRequestHandler();
@@ -38,9 +45,12 @@ async function startServer() {
     const app = express();
     const server = http.createServer(app);
 
-    // Configure CORS
+    // Configure CORS for production
     const corsOptions = {
-      origin: true,
+      origin: dev ? true : [
+        'https://roulette-next.xyz-agency.com',
+        'https://www.roulette-next.xyz-agency.com'
+      ],
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
@@ -52,12 +62,15 @@ async function startServer() {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('X-XSS-Protection', '1; mode=block');
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
       next();
     });
 
-    // Request logging
+    // Request logging (only for non-static assets)
     app.use((req, res, next) => {
-      if (!req.path.startsWith('/_next') && !req.path.startsWith('/socket.io')) {
+      if (!req.path.startsWith('/_next') && 
+          !req.path.startsWith('/socket.io') && 
+          !req.path.includes('.')) {
         log('info', `${req.method} ${req.url} - ${req.ip}`);
       }
       next();
@@ -84,6 +97,7 @@ async function startServer() {
         memory: process.memoryUsage(),
         socketConnections: io.engine.clientsCount || 0,
         port: port,
+        clientDir: clientDir,
       });
     });
 
@@ -124,6 +138,7 @@ async function startServer() {
       log('info', `📍 URL: http://${hostname}:${port}`);
       log('info', `🔌 Socket.IO: ws://${hostname}:${port}/socket.io/`);
       log('info', `🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+      log('info', `📁 Client directory: ${clientDir}`);
       log('info', `✅ Ready for Coolify deployment`);
     });
 

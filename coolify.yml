@@ -1,5 +1,5 @@
 # Configuration Coolify - Roulette Russe Quiz
-# Architecture simplifiée avec Next.js intégré
+# Architecture optimisée pour production
 
 # === CONFIGURATION POUR COOLIFY ===
 # Build Command: npm run build
@@ -7,11 +7,11 @@
 # Port: 4000
 # Environment: production
 
-# === ARCHITECTURE SIMPLIFIÉE ===
+# === ARCHITECTURE PRODUCTION ===
 # - Express + Socket.IO + Next.js intégré (port 4000)
 # - Build automatique avec postinstall
-# - Déploiement Node.js standard
-# - Configuration sans variables d'environnement
+# - Script de démarrage production dédié
+# - Variables d'environnement gérées automatiquement
 
 # === HEALTH CHECKS ===
 # Health Check URL: /health
@@ -21,21 +21,26 @@
 # Health Check Retries: 3
 
 # === ENDPOINTS DISPONIBLES ===
-# GET /health - Health check pour Coolify
+# GET /health - Health check détaillé pour Coolify
 # GET /ping - Test de connectivité
 # GET /* - Application Next.js (toutes les pages)
 # WebSocket /socket.io/ - Communication temps réel
 
 # === COMMANDES DE DÉPLOIEMENT ===
 # 1. npm install (automatique + postinstall build)
-# 2. npm start (Start Command)
+# 2. npm start (Start Command avec script production)
 
 # === STRUCTURE MONOREPO ===
 # /client - Application Next.js
 # /server - API Express + Socket.IO
 # /types - Types TypeScript partagés
+# start-production.js - Script de démarrage production
 
 # === LOGS ATTENDUS AU DÉMARRAGE ===
+# 🚀 Starting Roulette Russe Quiz in PRODUCTION mode...
+# 📁 Working directory: /app
+# 🌍 Environment: production
+# ✅ All required files found
 # Starting Roulette Russe Quiz in PRODUCTION mode...
 # Next.js application prepared successfully
 # 🚀 Server started successfully!
@@ -43,11 +48,15 @@
 # 🔌 Socket.IO: ws://0.0.0.0:4000/socket.io/
 # ✅ Ready for Coolify deployment
 
+# === VARIABLES D'ENVIRONNEMENT ===
+# NODE_ENV=production (automatique)
+# PORT=4000 (optionnel, défaut: 4000)
+
 # === TROUBLESHOOTING ===
-# Erreur 503: Vérifier que le port 4000 est libre
-# Build échoue: Vérifier npm run build en local
-# Health check échoue: Vérifier /health endpoint
-# WebSocket ne fonctionne pas: Vérifier CORS (autorisé pour toutes origines)
+# Erreur 502: Vérifier que le build s'est bien passé
+# Erreur de port: Vérifier que le port 4000 est libre
+# Erreur de fichiers: Vérifier que client/ et server/dist/ existent
+# Erreur Next.js: Vérifier que client/.next/ existe après build
 
 # === TEST EN LOCAL ===
 # ./test-npm.sh - Test complet avec npm run build && npm start 
