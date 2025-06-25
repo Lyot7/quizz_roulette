@@ -1,12 +1,12 @@
-// Configuration simplifiée sans variables d'environnement
+// Configuration simplifiée pour Roulette Russe Quiz
 // URL du serveur Socket.IO - adaptée automatiquement selon l'environnement
 const getSocketUrl = () => {
   if (typeof window !== 'undefined') {
-    // En développement local, toujours se connecter au port 4000 pour les WebSockets
+    // En développement local, se connecter au port 4000
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       return 'http://localhost:4000';
     }
-    // En production, utiliser la même origine que la page courante
+    // En production, utiliser la même origine (même serveur)
     const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
     const host = window.location.host;
     return `${protocol}//${host}`;

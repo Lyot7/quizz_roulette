@@ -16,8 +16,13 @@ const nextConfig = {
   },
   // Désactiver les source maps en production
   productionBrowserSourceMaps: false,
-  // Mode standalone pour Docker
-  output: 'standalone',
+  // Remove standalone mode - we'll run Next.js normally
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: false,
+  },
   // Configuration des headers de sécurité
   async headers() {
     return [

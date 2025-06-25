@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useSocket } from '@hooks/useSocket';
+import { useSocket } from '@/hooks/useSocket';
 import type { Player, Question, PlayerRoundResult } from '@/types';
 import { QuestionComponent } from '@/components/Question';
 import { Button } from '@/components/Button';

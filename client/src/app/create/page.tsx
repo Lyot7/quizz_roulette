@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/Button';
 import { WebcamCapture } from '@/components/WebcamCapture';
-import { useSocket } from '@hooks/useSocket';
+import { useSocket } from '@/hooks/useSocket';
 import type { CreatePlayerData } from '@/types';
 
 export default function CreateGame() {
