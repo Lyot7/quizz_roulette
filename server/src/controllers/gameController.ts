@@ -573,11 +573,42 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const openRooms = roomService.listOpenRooms();
       for (const room of openRooms) {
         if (room.masterId === socket.id) {
-          io.to(room.id).emit('room_closed');
-          roomService.removePlayerFromRoom(room.id, socket.id);
+          // Le MJ se déconnecte
+          const remainingPlayers = room.players.filter((p: Player) => p.id !== socket.id);
+          if (remainingPlayers.length === 0) {
+            // Room vide, on la ferme
+            io.to(room.id).emit('room_closed');
+            roomService.removePlayerFromRoom(room.id, socket.id);
+          } else {
+            // Transmission automatique du rôle au premier joueur disponible
+            const newMaster = remainingPlayers[0];
+            if (newMaster) {
+              roomService.transferMasterRole(room.id, newMaster.id);
+              roomService.removePlayerFromRoom(room.id, socket.id);
+              // Notifier tous les joueurs du changement de MJ
+              io.to(room.id).emit('master_changed', { 
+                newMasterId: newMaster.id, 
+                newMasterName: newMaster.name 
+              });
+              io.to(room.id).emit('players_update', {
+                players: room.players,
+                masterId: room.masterId,
+                started: room.started,
+                id: room.id,
+              });
+            }
+          }
           roomsChanged = true;
         } else if (room.players.some((p: Player) => p.id === socket.id)) {
+          // Un joueur normal se déconnecte
           roomService.removePlayerFromRoom(room.id, socket.id);
+          // Mettre à jour les autres joueurs
+          io.to(room.id).emit('players_update', {
+            players: room.players,
+            masterId: room.masterId,
+            started: room.started,
+            id: room.id,
+          });
           roomsChanged = true;
         }
       }
@@ -586,6 +617,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         const updatedOpenRooms = roomService.listOpenRooms();
         console.log('[Socket] Rooms ouvertes après nettoyage :', updatedOpenRooms.map(r => r.id));
         io.emit('rooms_update', updatedOpenRooms);
+        emitAvailableRoomsUpdate();
       }
     });
   });

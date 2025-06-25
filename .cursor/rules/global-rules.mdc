@@ -26,6 +26,17 @@ alwaysApply: true
   - Logging côté client pour le debugging
   - Validation stricte des données reçues du serveur
 
+## Gestion du rechargement de page et transmission du rôle de maître de jeu
+- **Rechargement de page** : Quand un joueur recharge sa page dans une room, il doit être automatiquement redirigé vers l'accueil
+- **Transmission du rôle de maître de jeu** : 
+  - Si le maître de jeu (MJ) recharge sa page ou se déconnecte, le rôle doit être transmis au premier joueur disponible dans la room
+  - Si la room est vide après le départ du MJ, la room doit être fermée
+  - La transmission du rôle doit être gérée côté serveur et notifiée à tous les joueurs
+- **Gestion des déconnexions** :
+  - Détection automatique des déconnexions via Socket.IO
+  - Nettoyage des ressources et mise à jour des états
+  - Notification en temps réel aux autres joueurs
+
 ## Règles du jeu (rappel)
 - Chaque joueur commence à 7 points
 - À chaque question :

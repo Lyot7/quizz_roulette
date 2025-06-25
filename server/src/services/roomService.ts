@@ -48,7 +48,38 @@ export class RoomService {
     // Si la room est vide après le départ, on la supprime
     if (room.players.length === 0) {
       this.rooms.delete(roomId);
+      return true;
     }
+    
+    // Si le joueur qui part était le MJ, on transmet le rôle au premier joueur disponible
+    if (room.masterId === playerId) {
+      const newMaster = room.players[0];
+      if (newMaster) {
+        room.masterId = newMaster.id;
+        console.log(`[RoomService] MJ transmis de ${playerId} à ${newMaster.id} dans la room ${roomId}`);
+      }
+    }
+    
+    return true;
+  }
+
+  /**
+   * Transmet le rôle de maître de jeu à un autre joueur
+   * @param roomId - ID de la room
+   * @param newMasterId - ID du nouveau maître de jeu
+   * @returns true si la transmission a réussi, false sinon
+   */
+  transferMasterRole(roomId: string, newMasterId: string): boolean {
+    const room = this.getRoom(roomId);
+    if (!room) return false;
+    
+    // Vérifie que le nouveau MJ existe dans la room
+    const newMaster = room.players.find(p => p.id === newMasterId);
+    if (!newMaster) return false;
+    
+    const oldMasterId = room.masterId;
+    room.masterId = newMasterId;
+    console.log(`[RoomService] MJ transmis de ${oldMasterId} à ${newMasterId} dans la room ${roomId}`);
     
     return true;
   }

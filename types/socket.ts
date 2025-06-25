@@ -29,6 +29,7 @@ export interface ServerToClientEvents {
   'players_update': (room: { players: Player[]; masterId: string; started: boolean; id: string }) => void;
   'room_closed': () => void;
   'available_rooms_update': (rooms: RoomSummary[]) => void;
+  'master_changed': (data: { newMasterId: string; newMasterName: string }) => void;
 
   // Gestion du jeu
   'question': (data: { question: Question; index: number; total: number }) => void;

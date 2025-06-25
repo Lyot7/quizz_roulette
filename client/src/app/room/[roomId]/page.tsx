@@ -72,6 +72,17 @@ export default function RoomPage() {
   const [hasShotTarget, setHasShotTarget] = useState(false);
   const [shotTargetName, setShotTargetName] = useState<string | null>(null);
   const [availableTargets, setAvailableTargets] = useState<{id: string, name: string}[]>([]);
+  const [masterChangeNotification, setMasterChangeNotification] = useState<{ newMasterName: string } | null>(null);
+
+  // Masquer automatiquement la notification de changement de MJ après 5 secondes
+  useEffect(() => {
+    if (masterChangeNotification) {
+      const timeout = setTimeout(() => {
+        setMasterChangeNotification(null);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [masterChangeNotification]);
 
   // Utiliser l'index de question du serveur comme round courant
   useEffect(() => {
@@ -82,15 +93,37 @@ export default function RoomPage() {
 
   useEffect(() => {
     if (!socket || !socket.emit || !roomId) return;
+    
+    // Vérifier si le joueur a rechargé la page en vérifiant s'il est déjà dans la room
+    const checkIfPlayerInRoom = () => {
+      socket.emit('get_players', roomId);
+    };
+    
     setMyId(socket.id || null);
-    socket.emit('get_players', roomId);
+    checkIfPlayerInRoom();
+    
     const handleUpdate = (data: any) => {
       setRoom(data);
       // Si le joueur courant est bien dans la room, on considère qu'il a rejoint
       if (data && data.players && socket.id && data.players.some((p: any) => p.id === socket.id)) {
         setHasJoinedRoom(true);
+      } else {
+        // Le joueur n'est pas dans la room, probablement un rechargement de page
+        console.log('[RoomPage] Joueur non trouvé dans la room, redirection vers l\'accueil');
+        router.push('/');
+        return;
       }
     };
+    
+    const handleMasterChanged = (data: { newMasterId: string; newMasterName: string }) => {
+      console.log('[RoomPage] MJ changé:', data);
+      // Mettre à jour l'état local si nécessaire
+      if (room) {
+        setRoom(prev => prev ? { ...prev, masterId: data.newMasterId } : prev);
+      }
+      setMasterChangeNotification({ newMasterName: data.newMasterName });
+    };
+    
     const handleQuestion = (data: { question: Question; index: number; total: number }) => {
       console.log('[RoomPage] Received question', data);
       setCurrentQuestion(data);
@@ -114,12 +147,14 @@ export default function RoomPage() {
       setCurrentResultIndex(-1);
     };
     socket.on('players_update', handleUpdate);
+    socket.on('master_changed', handleMasterChanged);
     socket.on('question', handleQuestion);
     socket.on('game_over', handleGameOver);
     socket.on('room_closed', handleRoomClosed);
     socket.on('round_results', handleRoundResults);
     return () => {
       socket.off('players_update', handleUpdate);
+      socket.off('master_changed', handleMasterChanged);
       socket.off('question', handleQuestion);
       socket.off('game_over', handleGameOver);
       socket.off('room_closed', handleRoomClosed);
@@ -262,6 +297,22 @@ export default function RoomPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4">
       <main className="w-full max-w-xl flex flex-col items-center gap-8">
         <h1 className="text-3xl font-bold text-neutral-900 text-center">Salle {room.id.toUpperCase()}</h1>
+        
+        {/* Notification de changement de MJ */}
+        {masterChangeNotification && (
+          <div className="w-full p-4 bg-blue-50 border border-blue-200 rounded-lg text-center">
+            <p className="text-blue-800 font-medium">
+              Le maître de jeu a changé ! {masterChangeNotification.newMasterName} est maintenant le MJ.
+            </p>
+            <button
+              onClick={() => setMasterChangeNotification(null)}
+              className="mt-2 text-blue-600 text-sm hover:text-blue-800"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
+        
         {roomClosed && (
           <div className="p-6 bg-white rounded-lg shadow text-center text-red-600 font-bold text-xl">
             La room a été fermée par le MJ. Retour à l'accueil...
