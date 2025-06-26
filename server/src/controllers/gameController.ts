@@ -190,7 +190,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       }
       // Vérifie la réponse
       const correctIndexes = currentQuestion.answers.map((a, i) => a.correct ? i : -1).filter(i => i !== -1);
-      const isCorrect = correctIndexes.length === answerIndexes.length && correctIndexes.every(idx => answerIndexes.includes(idx));
+      const answerIndexesAsNumbers = answerIndexes.map(idx => parseInt(idx.toString(), 10));
+      const isCorrect = correctIndexes.length === answerIndexesAsNumbers.length && correctIndexes.every(idx => answerIndexesAsNumbers.includes(idx));
       const pointsBefore = player.points;
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       (player as any)._lastCorrect = isCorrect;
