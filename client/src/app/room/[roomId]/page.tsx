@@ -211,6 +211,7 @@ export default function RoomPage() {
       const revealed = roundResults[currentResultIndex];
       if (revealed && revealed.isTarget) {
         setCurrentTargetId(revealed.id);
+        setTargetRound(currentRound);
       }
       if (currentResultIndex < roundResults.length - 1) {
         const interval = setInterval(() => {
@@ -237,18 +238,10 @@ export default function RoomPage() {
       const target = roundResults.find(r => r.isTarget);
       if (target) {
         setCurrentTargetId(target.id);
-        setTargetRound(currentRound);
+        setTargetRound(target.targetRound || currentRound);
       }
     }
   }, [phase, roundResults, currentRound]);
-
-  // Réinitialiser la cible quand on passe à une nouvelle question
-  useEffect(() => {
-    if (phase === 'question') {
-      setCurrentTargetId(null);
-      setTargetRound(null);
-    }
-  }, [phase]);
 
   // Réinitialiser l'état du tir sur la cible à chaque nouvelle question
   useEffect(() => {
@@ -397,17 +390,16 @@ export default function RoomPage() {
                           setLastResult(r => r ? { ...r, points: res.points } : r);
                         });
                       }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
-                      {/* Bouton Tirer sur la cible : seulement si une cible existe, n'est pas le joueur courant, et n'a pas été révélée ce round */}
-                      {availableTargets.length > 0 && !hasShotTarget && !roundResults.some(r => r.id === myId) && (
+                      {/* Bouton Tirer sur la cible : seulement si une cible existe, n'est pas le joueur courant, et peut être visée */}
+                      {availableTargets.length > 0 && !hasShotTarget && (
                         <div className="flex flex-col gap-2">
                           {availableTargets.map(target => {
                             // Vérifier que :
-                            // 1. Le round actuel est strictement supérieur au round où la cible a été révélée
-                            // 2. Le round actuel n'est pas le round de révélation
-                            // 3. La cible existe et est active
+                            // 1. La cible existe et est active
+                            // 2. Le joueur ne se tire pas dessus lui-même
+                            // 3. Le round actuel est strictement supérieur au round où la cible a été révélée
                             const canShoot = targetRound !== null && 
                                             currentQuestion?.index > targetRound && 
-                                            currentQuestion?.index !== targetRound &&
                                             target.id !== myId;
                             
                             console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}`);
@@ -490,7 +482,7 @@ export default function RoomPage() {
                         <span>{result.name[0]?.toUpperCase() || '?'}</span>
                       </div>
                     )}
-                    {(result.isTarget || result.id === currentTargetId) && (
+                    {(result.isTarget || (currentTargetId && result.id === currentTargetId)) && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
                       </span>
@@ -568,6 +560,7 @@ export default function RoomPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
             {room.players.map((player) => {
               // Affiche l'icône si le joueur est cible dans room.players OU si c'est le currentTargetId mémorisé
+              // L'icône doit rester visible en permanence une fois que la cible a été révélée
               const isTarget = player.isTarget || (currentTargetId && player.id === currentTargetId);
               return (
                 <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
