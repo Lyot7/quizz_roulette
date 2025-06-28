@@ -566,6 +566,47 @@ export default function RoomPage() {
                 );
               })}
             </div>
+            
+            {/* Section des joueurs éliminés des rounds précédents */}
+            {(() => {
+              // Trouver les joueurs éliminés qui ne sont pas dans les résultats du round actuel
+              const eliminatedPlayersFromPreviousRounds = room.players.filter(player => 
+                player.status === 'eliminated' && 
+                !filteredRoundResults.some(result => result.id === player.id)
+              );
+              
+              return eliminatedPlayersFromPreviousRounds.length > 0 ? (
+                <div className="w-full mt-6">
+                  <h3 className="text-lg font-semibold text-gray-600 mb-3 text-center">Joueurs éliminés</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
+                    {eliminatedPlayersFromPreviousRounds.map((player) => (
+                      <div
+                        key={player.id}
+                        className="flex flex-col items-center rounded-lg shadow p-4 relative bg-gray-200 text-gray-400"
+                      >
+                        <div className="relative">
+                          {player.photoUrl ? (
+                            <img src={player.photoUrl} alt={player.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-gray-300" />
+                          ) : (
+                            <div className="w-20 h-20 rounded-full bg-gray-300 flex items-center justify-center mb-2 text-gray-500 text-3xl font-bold border-2 border-gray-300">
+                              <span>{player.name[0]?.toUpperCase() || '?'}</span>
+                            </div>
+                          )}
+                          {(player.isTarget || (currentTargetId && player.id === currentTargetId)) && (
+                            <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                              <FaCrosshairs />
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-semibold text-lg text-center truncate w-full text-gray-400">{player.name}</span>
+                        <span className="text-base text-gray-400 mt-1">Éliminé</span>
+                        <span className="text-base text-gray-400">Points : {player.points}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null;
+            })()}
           </div>
         )}
         {gameOver && phase !== 'results' && (
