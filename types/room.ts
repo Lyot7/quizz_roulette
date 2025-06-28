@@ -2,6 +2,7 @@ import type { Player } from './game';
 
 export interface Room {
   id: string;
+  internalId?: string;
   status: 'waiting' | 'playing' | 'finished';
   players: Player[];
   masterId: string;

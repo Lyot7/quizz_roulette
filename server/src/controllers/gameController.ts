@@ -557,13 +557,46 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     socket.on('leave_room', (roomId: string, callback?: () => void) => {
       const room = roomService.getRoom(roomId);
       if (!room) return;
-      // Si le joueur est le MJ, on supprime la room
+      
+      const remainingPlayers = room.players.filter((p: Player) => p.id !== socket.id);
+      
+      // Si le joueur qui part est le MJ
       if (room.masterId === socket.id) {
-        io.to(roomId).emit('room_closed');
-        roomService.removePlayerFromRoom(roomId, socket.id);
+        if (remainingPlayers.length === 0) {
+          // Room vide, on la ferme
+          io.to(roomId).emit('room_closed');
+          roomService.removePlayerFromRoom(roomId, socket.id);
+        } else {
+          // Il y a encore des joueurs, on transmet le rôle de MJ
+          const newMaster = remainingPlayers[0];
+          if (newMaster) {
+            roomService.transferMasterRole(roomId, newMaster.id);
+            roomService.removePlayerFromRoom(roomId, socket.id);
+            // Notifier tous les joueurs du changement de MJ
+            io.to(roomId).emit('master_changed', { 
+              newMasterId: newMaster.id, 
+              newMasterName: newMaster.name 
+            });
+            io.to(roomId).emit('players_update', {
+              players: room.players,
+              masterId: room.masterId,
+              started: room.started,
+              id: room.id,
+            });
+          }
+        }
       } else {
+        // Un joueur normal part
         roomService.removePlayerFromRoom(roomId, socket.id);
+        io.to(roomId).emit('players_update', {
+          players: room.players,
+          masterId: room.masterId,
+          started: room.started,
+          id: room.id,
+        });
       }
+      
+      // Mise à jour de la liste des rooms
       io.emit('rooms_update', roomService.listOpenRooms());
       if (callback) callback();
     });
@@ -597,9 +630,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
                 started: room.started,
                 id: room.id,
               });
+              roomsChanged = true;
             }
           }
-          roomsChanged = true;
         } else if (room.players.some((p: Player) => p.id === socket.id)) {
           // Un joueur normal se déconnecte
           roomService.removePlayerFromRoom(room.id, socket.id);
@@ -614,7 +647,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
       }
       if (roomsChanged) {
-        console.log('[Socket] Déconnexion détectée, nettoyage des rooms vides avant rooms_update...');
+        console.log('[Socket] Déconnexion détectée, mise à jour des rooms...');
         const updatedOpenRooms = roomService.listOpenRooms();
         console.log('[Socket] Rooms ouvertes après nettoyage :', updatedOpenRooms.map(r => r.id));
         io.emit('rooms_update', updatedOpenRooms);
