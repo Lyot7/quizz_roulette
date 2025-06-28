@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useSocket } from '@/hooks/useSocket';
 import type { Player, Question, PlayerRoundResult } from '@/types';
@@ -73,6 +73,9 @@ export default function RoomPage() {
   const [shotTargetName, setShotTargetName] = useState<string | null>(null);
   const [availableTargets, setAvailableTargets] = useState<{id: string, name: string}[]>([]);
   const [masterChangeNotification, setMasterChangeNotification] = useState<{ newMasterName: string } | null>(null);
+  const [questionSkipped, setQuestionSkipped] = useState<{ index: number; total: number; message: string } | null>(null);
+  const [revealedEliminatedPlayers, setRevealedEliminatedPlayers] = useState<Set<string>>(new Set());
+  const [eliminatedPlayersByRound, setEliminatedPlayersByRound] = useState<Map<string, number>>(new Map());
 
   // Masquer automatiquement la notification de changement de MJ après 5 secondes
   useEffect(() => {
@@ -131,6 +134,9 @@ export default function RoomPage() {
       setLastResult(null);
       setRouletteResult(null);
       setGameOver(null);
+      setQuestionSkipped(null);
+      setRevealedEliminatedPlayers(new Set());
+      setEliminatedPlayersByRound(new Map());
       setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
     const handleGameOver = (data: { reason: string; winner?: Player }) => {
@@ -145,10 +151,22 @@ export default function RoomPage() {
       setPhase('results');
       setRoundResults(data.results);
       setCurrentResultIndex(-1);
+      setQuestionSkipped(null);
+    };
+    const handleQuestionSkipped = (data: { index: number; total: number; message: string }) => {
+      console.log('[RoomPage] Question skipped for eliminated player', data);
+      setQuestionSkipped(data);
+      setCurrentQuestion(null);
+      setAnswered(false);
+      setLastResult(null);
+      setRouletteResult(null);
+      setGameOver(null);
+      setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
     socket.on('players_update', handleUpdate);
     socket.on('master_changed', handleMasterChanged);
     socket.on('question', handleQuestion);
+    socket.on('question_skipped', handleQuestionSkipped);
     socket.on('game_over', handleGameOver);
     socket.on('room_closed', handleRoomClosed);
     socket.on('round_results', handleRoundResults);
@@ -156,6 +174,7 @@ export default function RoomPage() {
       socket.off('players_update', handleUpdate);
       socket.off('master_changed', handleMasterChanged);
       socket.off('question', handleQuestion);
+      socket.off('question_skipped', handleQuestionSkipped);
       socket.off('game_over', handleGameOver);
       socket.off('room_closed', handleRoomClosed);
       socket.off('round_results', handleRoundResults);
@@ -213,6 +232,13 @@ export default function RoomPage() {
         setCurrentTargetId(revealed.id);
         setTargetRound(currentRound);
       }
+      
+      // Si le joueur révélé est éliminé, l'ajouter à la liste des éliminés révélés
+      if (revealed && revealed.eliminated) {
+        setRevealedEliminatedPlayers(prev => new Set([...prev, revealed.id]));
+        setEliminatedPlayersByRound(prev => new Map(prev).set(revealed.id, currentRound));
+      }
+      
       if (currentResultIndex < roundResults.length - 1) {
         const interval = setInterval(() => {
           setCurrentResultIndex(i => i + 1);
@@ -260,6 +286,12 @@ export default function RoomPage() {
       setAvailableTargets(targets);
     }
   }, [phase, room]);
+
+  // Calculer les résultats filtrés pour l'animation avec useMemo pour éviter les boucles infinies
+  const filteredRoundResults = useMemo(() => {
+    // Le serveur ne renvoie maintenant que les joueurs actifs et éliminés du round actuel
+    return roundResults;
+  }, [roundResults]);
 
   // Quitter la room (bouton ou navigation)
   const leaveRoom = () => {
@@ -438,86 +470,101 @@ export default function RoomPage() {
             )}
           </>
         )}
+        {/* Message pour les joueurs éliminés */}
+        {room.started && phase === 'question' && questionSkipped && (
+          <div className="w-full flex flex-col items-center gap-4 mt-4">
+            <div className="p-6 bg-gray-50 border border-gray-200 rounded-lg text-center">
+              <h2 className="text-xl font-bold text-gray-700 mb-2">Question {questionSkipped.index + 1}/{questionSkipped.total}</h2>
+              <p className="text-gray-600 text-lg">{questionSkipped.message}</p>
+              <p className="text-gray-500 text-sm mt-2">Attendez que les autres joueurs répondent pour voir les résultats.</p>
+            </div>
+          </div>
+        )}
         {/* Animation des résultats de round */}
-        {room.started && phase === 'results' && roundResults.length > 0 && (
+        {room.started && phase === 'results' && filteredRoundResults.length > 0 && (
           <div className="w-full flex flex-col items-center gap-6 mt-8">
             <h2 className="text-2xl font-bold text-neutral-800 mb-4">Résultats du round</h2>
+            
+            {/* Affichage des résultats du round actuel */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
-              {roundResults.map((result, idx) => (
-                <div
-                  key={result.id}
-                  className={[
-                    'flex flex-col items-center rounded-lg shadow p-4 relative transition-all duration-500',
-                    // Animation de reveal (scale + bordure colorée) UNIQUEMENT sur la card en cours de reveal
-                    idx === currentResultIndex
-                      ? (
-                        result.eliminated ? 'scale-110 border-4 border-gray-400' :
-                        result.correct ? 'scale-110 border-4 border-green-700' :
-                        (!result.correct && result.pointsAfter < result.pointsBefore) ? 'scale-110 border-4 border-red-700' :
-                        (!result.correct && result.pointsAfter === result.pointsBefore) ? 'scale-110 border-4 border-gray-400' :
-                        'scale-110 border-4 border-gray-300'
-                      )
-                      : '',
-                    // Affichage neutre tant que pas révélé
-                    (currentResultIndex === -1 || idx > currentResultIndex) ? 'bg-white' :
-                    // Cards déjà révélées (idx < currentResultIndex) : couleur de fond/texte selon le résultat, PAS de scale/bordure
-                    (idx < currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
-                    (idx < currentResultIndex && result.correct) ? 'bg-green-200' :
-                    (idx < currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
-                    (idx < currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
-                    // Card en cours de reveal (idx === currentResultIndex) : couleur de fond/texte selon le résultat
-                    (idx === currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
-                    (idx === currentResultIndex && result.correct) ? 'bg-green-200' :
-                    (idx === currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
-                    (idx === currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
-                    // Par défaut
-                    'bg-white'
-                  ].join(' ')}
-                >
-                  <div className="relative">
-                    {result.photoUrl ? (
-                      <img src={result.photoUrl} alt={result.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+              {filteredRoundResults.map((result, idx) => {
+                const animationIndex = idx;
+                return (
+                  <div
+                    key={result.id}
+                    className={[
+                      'flex flex-col items-center rounded-lg shadow p-4 relative transition-all duration-500',
+                      // Animation de reveal (scale + bordure colorée) UNIQUEMENT sur la card en cours de reveal
+                      animationIndex === currentResultIndex
+                        ? (
+                          result.eliminated ? 'scale-110 border-4 border-gray-400' :
+                          result.correct ? 'scale-110 border-4 border-green-700' :
+                          (!result.correct && result.pointsAfter < result.pointsBefore) ? 'scale-110 border-4 border-red-700' :
+                          (!result.correct && result.pointsAfter === result.pointsBefore) ? 'scale-110 border-4 border-gray-400' :
+                          'scale-110 border-4 border-gray-300'
+                        )
+                        : '',
+                      // Affichage neutre tant que pas révélé
+                      (currentResultIndex === -1 || animationIndex > currentResultIndex) ? 'bg-white' :
+                      // Cards déjà révélées (animationIndex < currentResultIndex) : couleur de fond/texte selon le résultat, PAS de scale/bordure
+                      (animationIndex < currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
+                      (animationIndex < currentResultIndex && result.correct) ? 'bg-green-200' :
+                      (animationIndex < currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
+                      (animationIndex < currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
+                      // Card en cours de reveal (animationIndex === currentResultIndex) : couleur de fond/texte selon le résultat
+                      (animationIndex === currentResultIndex && result.eliminated) ? 'bg-gray-200 text-gray-400' :
+                      (animationIndex === currentResultIndex && result.correct) ? 'bg-green-200' :
+                      (animationIndex === currentResultIndex && !result.correct && result.pointsAfter < result.pointsBefore) ? 'bg-red-200' :
+                      (animationIndex === currentResultIndex && !result.correct && result.pointsAfter === result.pointsBefore) ? 'bg-gray-100' :
+                      // Par défaut
+                      'bg-white'
+                    ].join(' ')}
+                  >
+                    <div className="relative">
+                      {result.photoUrl ? (
+                        <img src={result.photoUrl} alt={result.name} className="w-20 h-20 rounded-full object-cover mb-2 border-2 border-neutral-200" />
+                      ) : (
+                        <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
+                          <span>{result.name[0]?.toUpperCase() || '?'}</span>
+                        </div>
+                      )}
+                      {(result.isTarget || (currentTargetId && result.id === currentTargetId)) && (
+                        <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                          <FaCrosshairs />
+                        </span>
+                      )}
+                      {result.hasShield && (
+                        <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                          🛡️
+                        </span>
+                      )}
+                    </div>
+                    <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || animationIndex > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : 'text-neutral-800')}`}>{result.name}</span>
+                    {currentResultIndex !== -1 && animationIndex <= currentResultIndex ? (
+                      <>
+                        <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : 'text-gray-700'}`}>
+                          {result.correct
+                            ? 'Bonne réponse'
+                            : result.isTarget
+                              ? 'Cible !'
+                              : (result.pointsAfter < result.pointsBefore)
+                                ? 'Mauvaise réponse'
+                                : result.rouletteResult || 'Roulette : rien ne se passe'}
+                        </span>
+                        <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
+                        {result.hasShield && (
+                          <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
+                        )}
+                        {result.shotTargetThisRound && (
+                          <span className="text-red-600 text-sm font-semibold">🎯 A tiré sur la cible</span>
+                        )}
+                      </>
                     ) : (
-                      <div className="w-20 h-20 rounded-full bg-neutral-200 flex items-center justify-center mb-2 text-neutral-400 text-3xl font-bold border-2 border-neutral-200">
-                        <span>{result.name[0]?.toUpperCase() || '?'}</span>
-                      </div>
-                    )}
-                    {(result.isTarget || (currentTargetId && result.id === currentTargetId)) && (
-                      <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
-                        <FaCrosshairs />
-                      </span>
-                    )}
-                    {result.hasShield && (
-                      <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
-                        🛡️
-                      </span>
+                      <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
                     )}
                   </div>
-                  <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || idx > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : 'text-neutral-800')}`}>{result.name}</span>
-                  {currentResultIndex !== -1 && idx <= currentResultIndex ? (
-                    <>
-                      <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : 'text-gray-700'}`}>
-                        {result.correct
-                          ? 'Bonne réponse'
-                          : result.isTarget
-                            ? 'Cible !'
-                            : (result.pointsAfter < result.pointsBefore)
-                              ? 'Mauvaise réponse'
-                              : result.rouletteResult || 'Roulette : rien ne se passe'}
-                      </span>
-                      <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
-                      {result.hasShield && (
-                        <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
-                      )}
-                      {result.shotTargetThisRound && (
-                        <span className="text-red-600 text-sm font-semibold">🎯 A tiré sur la cible</span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-neutral-400 text-base mt-1">Points : {result.pointsBefore}</span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

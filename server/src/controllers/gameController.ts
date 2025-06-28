@@ -153,11 +153,28 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     function emitQuestion(room: any, questionIndex: number) {
       const questions = (room as any).questions as Question[];
       (room as any).activePlayersAtRoundStart = room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
-      io.to(room.id).emit('question', {
-        question: questions[questionIndex],
-        index: questionIndex,
-        total: questions.length
+      
+      // Envoyer la question uniquement aux joueurs actifs
+      const activePlayers = room.players.filter((p: Player) => p.status === 'active');
+      activePlayers.forEach((player: Player) => {
+        io.to(player.id).emit('question', {
+          question: questions[questionIndex],
+          index: questionIndex,
+          total: questions.length
+        });
       });
+      
+      // Envoyer un message aux joueurs éliminés pour qu'ils sachent qu'une nouvelle question a commencé
+      const eliminatedPlayers = room.players.filter((p: Player) => p.status === 'eliminated');
+      if (eliminatedPlayers.length > 0) {
+        eliminatedPlayers.forEach((player: Player) => {
+          io.to(player.id).emit('question_skipped', {
+            index: questionIndex,
+            total: questions.length,
+            message: 'Vous êtes éliminé. Vous pouvez observer les résultats des autres joueurs.'
+          });
+        });
+      }
     }
 
     /**
@@ -219,8 +236,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
       room.answersGiven = room.answersGiven || [];
       if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
-        // Construction des résultats de round
-        const results: PlayerRoundResult[] = room.players.map((p: Player) => ({
+        // Construction des résultats de round - seulement les joueurs actifs et éliminés du round actuel
+        const playersToInclude = room.players.filter((p: Player) => 
+          p.status === 'active' || 
+          (p.status === 'eliminated' && (p as any)._eliminatedThisRound)
+        );
+        
+        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => ({
           id: p.id,
           name: p.name,
           photoUrl: p.photoUrl,
@@ -230,11 +252,21 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           eliminated: p.status === 'eliminated',
           rouletteResult: (p as any)['_rouletteResult'],
           isTarget: p.isTarget,
+          targetRound: (p as any)._targetRound,
           stats: room.playerStats ? room.playerStats[p.id] : undefined,
+          shotTargetThisRound: !!(p as any)._shotTargetThisRound,
+          hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
         }));
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
-        room.players.forEach((p: Player) => { delete (p as any)['_pointsBefore']; delete (p as any)['_rouletteResult']; delete (p as any)._lastCorrect; });
+        room.players.forEach((p: Player) => { 
+          delete (p as any)['_pointsBefore']; 
+          delete (p as any)['_rouletteResult']; 
+          delete (p as any)._lastCorrect; 
+          delete (p as any)._shotTargetThisRound;
+          delete (p as any)._shotThisRound;
+          delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
+        });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
@@ -249,7 +281,6 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
               io.to(roomId).emit('game_over', { reason: 'last_player', winner: stillActive[0], allPlayerStats: getAllPlayerStats(room) });
             } else if (stillActive.length === 0) {
               // Égalité : tous éliminés sur le même round
-              // On prend les joueurs qui viennent d'être éliminés (points === 0 ou moins, status === 'eliminated')
               const justEliminated = room.players.filter((p: Player) => p.status === 'eliminated' && p.points <= 0);
               io.to(roomId).emit('game_over', { reason: 'draw', names: justEliminated.map((p: Player) => p.name), allPlayerStats: getAllPlayerStats(room) });
             } else {
@@ -459,8 +490,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
       room.answersGiven = room.answersGiven || [];
       if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
-        // Construction des résultats de round
-        const results: PlayerRoundResult[] = room.players.map((p: Player) => ({
+        // Construction des résultats de round - seulement les joueurs actifs et éliminés du round actuel
+        const playersToInclude = room.players.filter((p: Player) => 
+          p.status === 'active' || 
+          (p.status === 'eliminated' && (p as any)._eliminatedThisRound)
+        );
+        
+        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => ({
           id: p.id,
           name: p.name,
           photoUrl: p.photoUrl,
@@ -483,6 +519,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)._lastCorrect; 
           delete (p as any)._shotTargetThisRound;
           delete (p as any)._shotThisRound;
+          delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
@@ -532,6 +569,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     function checkElimination(player: Player, room: any, io: Server, roomId: string, callback: Function, correct?: boolean, rouletteResult?: string, skipGameOver?: boolean) {
       if (player.points <= 0) {
         player.status = 'eliminated';
+        // Marquer que ce joueur a été éliminé ce round
+        (player as any)._eliminatedThisRound = true;
         callback({ correct, points: player.points, eliminated: true, rouletteResult });
         io.to(roomId).emit('players_update', {
           players: room.players,

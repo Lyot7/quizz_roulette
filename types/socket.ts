@@ -33,6 +33,7 @@ export interface ServerToClientEvents {
 
   // Gestion du jeu
   'question': (data: { question: Question; index: number; total: number }) => void;
+  'question_skipped': (data: { index: number; total: number; message: string }) => void;
   'game_over': (data: { reason: string; winner?: Player }) => void;
   'round_results': (data: { results: any[] }) => void;
 
