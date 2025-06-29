@@ -168,6 +168,10 @@ export default function RoomPage() {
         if (result.rouletteResult === 'Tu deviens la cible !') {
           console.log(`[DEBUG Client] Joueur ${result.name} (${result.id}) a le message "Tu deviens la cible !"`);
         }
+        // Log pour déboguer le bouclier
+        if (result.isTarget) {
+          console.log(`[DEBUG Client Shield] Player ${result.name} (${result.id}): isTarget=${result.isTarget}, hasShield=${result.hasShield}, correct=${result.correct}`);
+        }
       });
       setRoundResults(data.results);
       setPhase('results');
@@ -636,11 +640,23 @@ export default function RoomPage() {
                           </span>
                         ) : null;
                       })()}
-                      {result.hasShield && (
-                        <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
-                          🛡️
-                        </span>
-                      )}
+                      {(() => {
+                        // Afficher l'icône de bouclier si le joueur a un bouclier ET a été révélé dans l'animation
+                        const isRevealed = animationIndex <= currentResultIndex;
+                        const hasShield = !!result.hasShield;
+                        const shouldShowShieldIcon = isRevealed && hasShield;
+                        
+                        // Log pour déboguer l'affichage du bouclier
+                        if (result.isTarget) {
+                          console.log(`[DEBUG Shield Display] Player ${result.name} (${result.id}): isTarget=${result.isTarget}, hasShield=${result.hasShield}, isRevealed=${isRevealed}, shouldShowShieldIcon=${shouldShowShieldIcon}, animationIndex=${animationIndex}, currentResultIndex=${currentResultIndex}`);
+                        }
+                        
+                        return shouldShowShieldIcon ? (
+                          <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                            🛡️
+                          </span>
+                        ) : null;
+                      })()}
                     </div>
                     <span className={`font-semibold text-lg text-center truncate w-full ${(currentResultIndex === -1 || animationIndex > currentResultIndex) ? 'text-neutral-800' : (result.eliminated ? 'text-gray-400' : 'text-neutral-800')}`}>{result.name}</span>
                     {currentResultIndex !== -1 && animationIndex <= currentResultIndex ? (
@@ -671,9 +687,16 @@ export default function RoomPage() {
                           })()}
                         </span>
                         <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
-                        {result.hasShield && (
-                          <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
-                        )}
+                        {(() => {
+                          // Afficher le texte "Bouclier actif" si le joueur a un bouclier ET a été révélé
+                          const isRevealed = animationIndex <= currentResultIndex;
+                          const hasShield = !!result.hasShield;
+                          const shouldShowShieldText = isRevealed && hasShield;
+                          
+                          return shouldShowShieldText ? (
+                            <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
+                          ) : null;
+                        })()}
                         {result.shotTargetThisRound && (
                           <span className="text-red-600 text-sm font-semibold">🎯 A tiré sur la cible</span>
                         )}
@@ -714,11 +737,6 @@ export default function RoomPage() {
                           {(player.isTarget || allTargets.has(player.id)) && (
                             <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                               <FaCrosshairs />
-                            </span>
-                          )}
-                          {player.hasShield && (
-                            <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
-                              🛡️
                             </span>
                           )}
                         </div>
@@ -787,11 +805,6 @@ export default function RoomPage() {
                     {isTarget && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
-                      </span>
-                    )}
-                    {player.hasShield && (
-                      <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
-                        🛡️
                       </span>
                     )}
                   </div>

@@ -540,6 +540,12 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           return;
         }
         
+        // Si le joueur qui tire est une cible, il perd son bouclier
+        if (player.isTarget) {
+          (player as any)._hasShield = false;
+          console.log(`[Shield] Target ${player.name} (${player.id}) loses shield for choosing to shoot another target`);
+        }
+        
         // Vérifie si la cible a un bouclier (a bien répondu à la question précédente)
         // Utiliser un flag spécifique au bouclier qui persiste entre les questions
         const targetHasShield = !!(target as any)._hasShield;
@@ -557,7 +563,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           (player as any)._lastCorrect = false;
           (target as any)['_rouletteResult'] = 'Tu as été visé mais ton bouclier t\'a protégé !';
           // IMPORTANT: La cible garde ses points et son statut correct
-          // Le bouclier reste actif pour ce round
+          // Le bouclier reste actif pour ce round et les suivants jusqu'à ce que la cible réponde mal
           console.log(`[Target] Target ${target.name} points after shield (should be unchanged): ${target.points}`);
         } else {
           // La cible n'a pas de bouclier, elle perd 1 point
@@ -572,9 +578,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           (target as any)._lastCorrect = false;
         }
         
-        // Supprimer le bouclier de la cible après avoir été touchée (même si elle en avait un)
-        (target as any)._hasShield = false;
-        console.log(`[Target] Target ${target.name} shield removed after being shot`);
+        // IMPORTANT: Ne PAS supprimer le bouclier de la cible après avoir été touchée
+        // Le bouclier doit rester actif jusqu'à ce que la cible réponde mal à une question
+        // (target as any)._hasShield = false; // SUPPRIMÉ - le bouclier persiste
+        console.log(`[Target] Target ${target.name} shield remains active after being shot`);
         
         room.answersGiven.push(player.id);
         console.log(`[Target] Player ${player.name} added to answersGiven. Total answers: ${room.answersGiven.length}/${(room as any).activePlayersAtRoundStart.length}`);
