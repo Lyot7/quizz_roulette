@@ -36,6 +36,7 @@ export interface ServerToClientEvents {
   'question_skipped': (data: { index: number; total: number; message: string }) => void;
   'game_over': (data: { reason: string; winner?: Player }) => void;
   'round_results': (data: { results: any[] }) => void;
+  'points_doubled': (data: { message: string; players: { id: string; name: string; points: number; status: string }[] }) => void;
 
   // Gestion des erreurs et état
   'error': (error: Error) => void;

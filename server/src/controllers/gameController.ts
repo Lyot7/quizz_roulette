@@ -371,6 +371,44 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
           room.answersGiven = [];
           (room as any).activePlayersAtRoundStart = undefined;
+          
+          // MESURE SPÉCIALE : Doubler tous les points après 10 questions
+          if (room.currentQuestionIndex === 10) {
+            console.log(`[DOUBLE POINTS] Question 10 atteinte - Doublage de tous les points`);
+            
+            // Doubler les points de tous les joueurs actifs
+            room.players.forEach((p: Player) => {
+              if (p.status === 'active') {
+                const oldPoints = p.points;
+                p.points *= 2;
+                console.log(`[DOUBLE POINTS] Player ${p.name}: ${oldPoints} → ${p.points} points`);
+              }
+            });
+            
+            // Envoyer une notification à tous les joueurs
+            io.to(roomId).emit('points_doubled', {
+              message: '🎉 Tous les points ont été doublés ! 🎉',
+              players: room.players.map((p: Player) => ({
+                id: p.id,
+                name: p.name,
+                points: p.points,
+                status: p.status
+              }))
+            });
+            
+            // Mettre à jour l'affichage des joueurs
+            io.to(roomId).emit('players_update', {
+              players: room.players.map((p: Player) => ({
+                ...p,
+                targetRound: (p as any)._targetRound,
+                hasShield: !!(p as any)._hasShield
+              })),
+              masterId: room.masterId,
+              started: room.started,
+              id: room.id,
+            });
+          }
+          
           // Fin de partie : plus de questions
           const questions = (room as any).questions as Question[];
           if (room.currentQuestionIndex >= questions.length) {
@@ -767,6 +805,44 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           room.currentQuestionIndex = (room.currentQuestionIndex || 0) + 1;
           room.answersGiven = [];
           (room as any).activePlayersAtRoundStart = undefined;
+          
+          // MESURE SPÉCIALE : Doubler tous les points après 10 questions
+          if (room.currentQuestionIndex === 10) {
+            console.log(`[DOUBLE POINTS] Question 10 atteinte - Doublage de tous les points`);
+            
+            // Doubler les points de tous les joueurs actifs
+            room.players.forEach((p: Player) => {
+              if (p.status === 'active') {
+                const oldPoints = p.points;
+                p.points *= 2;
+                console.log(`[DOUBLE POINTS] Player ${p.name}: ${oldPoints} → ${p.points} points`);
+              }
+            });
+            
+            // Envoyer une notification à tous les joueurs
+            io.to(roomId).emit('points_doubled', {
+              message: '🎉 Tous les points ont été doublés ! 🎉',
+              players: room.players.map((p: Player) => ({
+                id: p.id,
+                name: p.name,
+                points: p.points,
+                status: p.status
+              }))
+            });
+            
+            // Mettre à jour l'affichage des joueurs
+            io.to(roomId).emit('players_update', {
+              players: room.players.map((p: Player) => ({
+                ...p,
+                targetRound: (p as any)._targetRound,
+                hasShield: !!(p as any)._hasShield
+              })),
+              masterId: room.masterId,
+              started: room.started,
+              id: room.id,
+            });
+          }
+          
           // Fin de partie : plus de questions
           const questions = (room as any).questions as Question[];
           if (room.currentQuestionIndex >= questions.length) {

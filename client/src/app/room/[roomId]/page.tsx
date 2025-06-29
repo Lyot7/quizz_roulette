@@ -165,6 +165,7 @@ export default function RoomPage() {
   const [allTargets, setAllTargets] = useState<Map<string, {id: string, name: string, targetRound: number}>>(new Map());
   const [targetsRevealedInCurrentAnimation, setTargetsRevealedInCurrentAnimation] = useState<Set<string>>(new Set());
   const questionStartTimeRef = useRef<number>(0);
+  const [pointsDoubledNotification, setPointsDoubledNotification] = useState<{ message: string; players: { id: string; name: string; points: number; status: string }[] } | null>(null);
 
   // Initialiser les mesures anti-triche au montage du composant
   useEffect(() => {
@@ -284,6 +285,15 @@ export default function RoomPage() {
       setGameOver(null);
       setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
+    const handlePointsDoubled = (data: { message: string; players: { id: string; name: string; points: number; status: string }[] }) => {
+      console.log('[RoomPage] Points doubled notification received:', data);
+      setPointsDoubledNotification(data);
+      
+      // Masquer automatiquement la notification après 8 secondes
+      setTimeout(() => {
+        setPointsDoubledNotification(null);
+      }, 8000);
+    };
     socket.on('players_update', handleUpdate);
     socket.on('master_changed', handleMasterChanged);
     socket.on('question', handleQuestion);
@@ -291,6 +301,7 @@ export default function RoomPage() {
     socket.on('game_over', handleGameOver);
     socket.on('room_closed', handleRoomClosed);
     socket.on('round_results', handleRoundResults);
+    socket.on('points_doubled', handlePointsDoubled);
     return () => {
       socket.off('players_update', handleUpdate);
       socket.off('master_changed', handleMasterChanged);
@@ -299,6 +310,7 @@ export default function RoomPage() {
       socket.off('game_over', handleGameOver);
       socket.off('room_closed', handleRoomClosed);
       socket.off('round_results', handleRoundResults);
+      socket.off('points_doubled', handlePointsDoubled);
     };
   }, [socket, roomId]);
 
@@ -495,6 +507,34 @@ export default function RoomPage() {
             <button
               onClick={() => setMasterChangeNotification(null)}
               className="mt-2 text-blue-600 text-sm hover:text-blue-800"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
+        
+        {/* Notification de doublage des points */}
+        {pointsDoubledNotification && (
+          <div className="w-full p-6 bg-gradient-to-r from-yellow-400 to-orange-500 border-4 border-yellow-300 rounded-lg text-center shadow-lg animate-pulse">
+            <h2 className="text-2xl font-bold text-white mb-4">
+              {pointsDoubledNotification.message}
+            </h2>
+            <div className="bg-white bg-opacity-20 rounded-lg p-4 mb-4">
+              <h3 className="text-lg font-semibold text-white mb-2">Nouveaux scores :</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {pointsDoubledNotification.players
+                  .filter(player => player.status === 'active')
+                  .map(player => (
+                    <div key={player.id} className="bg-white bg-opacity-30 rounded p-2">
+                      <div className="font-semibold text-white text-sm">{player.name}</div>
+                      <div className="text-yellow-200 font-bold">{player.points} points</div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+            <button
+              onClick={() => setPointsDoubledNotification(null)}
+              className="bg-white bg-opacity-30 hover:bg-opacity-50 text-white font-semibold px-4 py-2 rounded transition-colors"
             >
               Fermer
             </button>
