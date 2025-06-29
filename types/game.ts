@@ -8,6 +8,7 @@ export interface Player {
   status: PlayerStatus;
   isTarget?: boolean;
   hasShield?: boolean;
+  targetRound?: number;
 }
 
 export interface PlayerStats {

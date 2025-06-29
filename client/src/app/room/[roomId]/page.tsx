@@ -71,7 +71,7 @@ export default function RoomPage() {
   const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
   const [hasShotTarget, setHasShotTarget] = useState(false);
   const [shotTargetName, setShotTargetName] = useState<string | null>(null);
-  const [availableTargets, setAvailableTargets] = useState<{id: string, name: string}[]>([]);
+  const [availableTargets, setAvailableTargets] = useState<{id: string, name: string, targetRound: number}[]>([]);
   const [masterChangeNotification, setMasterChangeNotification] = useState<{ newMasterName: string } | null>(null);
   const [questionSkipped, setQuestionSkipped] = useState<{ index: number; total: number; message: string } | null>(null);
   const [revealedEliminatedPlayers, setRevealedEliminatedPlayers] = useState<Set<string>>(new Set());
@@ -287,12 +287,27 @@ export default function RoomPage() {
   // Mettre à jour les cibles disponibles à chaque round
   useEffect(() => {
     if (phase === 'question' && room) {
-      const targets = room.players
+      // Prendre en compte les cibles dans room.players ET les cibles mémorisées depuis les rounds précédents
+      const targetsFromRoom = room.players
         .filter(p => p.isTarget && p.status === 'active')
-        .map(p => ({ id: p.id, name: p.name }));
+        .map(p => ({ id: p.id, name: p.name, targetRound: (p as any)._targetRound || currentRound }));
+      
+      // Ajouter la cible mémorisée si elle n'est pas déjà dans la liste et qu'elle est toujours active
+      const memorizedTarget = currentTargetId ? room.players.find(p => p.id === currentTargetId && p.status === 'active') : null;
+      const targets = [...targetsFromRoom];
+      
+      if (memorizedTarget && !targets.some(t => t.id === memorizedTarget.id)) {
+        targets.push({ 
+          id: memorizedTarget.id, 
+          name: memorizedTarget.name, 
+          targetRound: targetRound || currentRound 
+        });
+      }
+      
       setAvailableTargets(targets);
+      console.log(`[Target] Available targets updated:`, targets);
     }
-  }, [phase, room]);
+  }, [phase, room, currentTargetId, targetRound, currentRound]);
 
   // Calculer les résultats filtrés pour l'animation avec useMemo pour éviter les boucles infinies
   const filteredRoundResults = useMemo(() => {
@@ -437,11 +452,12 @@ export default function RoomPage() {
                             // 1. La cible existe et est active
                             // 2. Le joueur ne se tire pas dessus lui-même
                             // 3. Le round actuel est strictement supérieur au round où la cible a été révélée
-                            const canShoot = targetRound !== null && 
-                                            currentQuestion?.index > targetRound && 
-                                            target.id !== myId;
+                            // OU si targetRound n'est pas défini, on peut toujours tirer (cible révélée dans un round précédent)
+                            const canShoot = target.id !== myId && 
+                                            (target.targetRound === undefined || 
+                                             currentQuestion?.index > target.targetRound);
                             
-                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}`);
+                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}`);
                             
                             return canShoot && (
                               <Button

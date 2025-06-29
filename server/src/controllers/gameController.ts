@@ -79,7 +79,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const room = roomService.getRoom(roomId);
       if (room) {
         socket.emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -119,7 +122,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         survivedTargets: 0,
       };
       io.to(roomId).emit('players_update', {
-        players: room.players,
+        players: room.players.map((p: Player) => ({
+          ...p,
+          targetRound: (p as any)._targetRound
+        })),
         masterId: room.masterId,
         started: room.started,
         id: room.id,
@@ -334,7 +340,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       }
       callback({ correct: isCorrect, points: player.points, nextQuestion: questions[room.currentQuestionIndex] });
       io.to(roomId).emit('players_update', {
-        players: room.players,
+        players: room.players.map((p: Player) => ({
+          ...p,
+          targetRound: (p as any)._targetRound
+        })),
         masterId: room.masterId,
         started: room.started,
         id: room.id,
@@ -372,7 +381,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -418,7 +430,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         checkElimination(player, room, io, roomId, callback, false, rouletteResult);
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -505,7 +520,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -608,7 +626,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (player as any)._eliminatedThisRound = true;
         callback({ correct, points: player.points, eliminated: true, rouletteResult });
         io.to(roomId).emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -670,7 +691,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
               newMasterName: newMaster.name 
             });
             io.to(roomId).emit('players_update', {
-              players: room.players,
+              players: room.players.map((p: Player) => ({
+                ...p,
+                targetRound: (p as any)._targetRound
+              })),
               masterId: room.masterId,
               started: room.started,
               id: room.id,
@@ -695,7 +719,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
         
         io.to(roomId).emit('players_update', {
-          players: room.players,
+          players: room.players.map((p: Player) => ({
+            ...p,
+            targetRound: (p as any)._targetRound
+          })),
           masterId: room.masterId,
           started: room.started,
           id: room.id,
@@ -749,7 +776,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
                 newMasterName: newMaster.name 
               });
               io.to(room.id).emit('players_update', {
-                players: room.players,
+                players: room.players.map((p: Player) => ({
+                  ...p,
+                  targetRound: (p as any)._targetRound
+                })),
                 masterId: room.masterId,
                 started: room.started,
                 id: room.id,
@@ -776,7 +806,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           
           // Mettre à jour les autres joueurs
           io.to(room.id).emit('players_update', {
-            players: room.players,
+            players: room.players.map((p: Player) => ({
+              ...p,
+              targetRound: (p as any)._targetRound
+            })),
             masterId: room.masterId,
             started: room.started,
             id: room.id,
