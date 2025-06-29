@@ -2,9 +2,11 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useSocket } from '@/hooks/useSocket';
+import { useNotifications } from '@/hooks/useNotifications';
 import type { Player, Question, PlayerRoundResult } from '@/types';
 import { QuestionComponent } from '@/components/Question';
 import { Button } from '@/components/Button';
+import { NotificationPermission } from '@/components/NotificationPermission';
 import { FaCrosshairs } from 'react-icons/fa';
 
 // Fonction utilitaire pour générer un CSV à partir d'un tableau d'objets
@@ -51,6 +53,7 @@ export default function RoomPage() {
   const params = useParams<{ roomId: string }>();
   const roomId = params?.roomId;
   const { socket } = useSocket();
+  const { notifyGameStarted, notifyElimination } = useNotifications();
   const router = useRouter();
   const [room, setRoom] = useState<{ players: Player[]; masterId: string; started: boolean; id: string } | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
@@ -77,6 +80,8 @@ export default function RoomPage() {
   const [questionSkipped, setQuestionSkipped] = useState<{ index: number; total: number; message: string } | null>(null);
   const [revealedEliminatedPlayers, setRevealedEliminatedPlayers] = useState<Set<string>>(new Set());
   const [eliminatedPlayersByRound, setEliminatedPlayersByRound] = useState<Map<string, number>>(new Map());
+  const [hasNotifiedGameStart, setHasNotifiedGameStart] = useState(false);
+  const [allTargets, setAllTargets] = useState<Map<string, {id: string, name: string, targetRound: number}>>(new Map());
 
   // Masquer automatiquement la notification de changement de MJ après 5 secondes
   useEffect(() => {
@@ -140,6 +145,12 @@ export default function RoomPage() {
       setEliminatedPlayersByRound(new Map());
       setTargetRevealedInCurrentAnimation(false);
       setRoom(prev => prev ? { ...prev, started: true } : prev);
+      
+      // Notification de début de jeu (seulement pour la première question - index 0)
+      if (!hasNotifiedGameStart && data.index === 0) {
+        notifyGameStarted();
+        setHasNotifiedGameStart(true);
+      }
     };
     const handleGameOver = (data: { reason: string; winner?: Player }) => {
       setGameOver(data);
@@ -238,8 +249,14 @@ export default function RoomPage() {
       const revealed = roundResults[currentResultIndex];
       if (revealed && revealed.rouletteResult === 'Tu deviens la cible !') {
         console.log(`[DEBUG Animation] Joueur ${revealed.name} devient cible, mémorisation de l'ID: ${revealed.id}, round: ${revealed.targetRound}`);
-        setCurrentTargetId(revealed.id);
-        setTargetRound(revealed.targetRound || currentRound);
+        // Ajouter la nouvelle cible à la liste de toutes les cibles
+        // Utiliser l'index de la question actuelle pour le targetRound
+        const questionIndex = currentQuestion?.index || 0;
+        setAllTargets(prev => new Map(prev).set(revealed.id, {
+          id: revealed.id,
+          name: revealed.name,
+          targetRound: revealed.targetRound || questionIndex
+        }));
         setTargetRevealedInCurrentAnimation(true);
       }
       
@@ -247,6 +264,11 @@ export default function RoomPage() {
       if (revealed && revealed.eliminated) {
         setRevealedEliminatedPlayers(prev => new Set([...prev, revealed.id]));
         setEliminatedPlayersByRound(prev => new Map(prev).set(revealed.id, currentRound));
+        
+        // Notification d'élimination si c'est le joueur courant
+        if (revealed.id === myId) {
+          notifyElimination();
+        }
       }
       
       if (currentResultIndex < roundResults.length - 1) {
@@ -267,7 +289,7 @@ export default function RoomPage() {
         return () => clearTimeout(timeout);
       }
     }
-  }, [phase, roundResults, currentResultIndex]);
+  }, [phase, roundResults, currentResultIndex, myId, notifyElimination, currentRound, currentQuestion]);
 
   // Réinitialiser l'état du tir sur la cible à chaque nouvelle question
   useEffect(() => {
@@ -279,52 +301,49 @@ export default function RoomPage() {
 
   // Mettre à jour les cibles disponibles à chaque round
   useEffect(() => {
-    if (phase === 'question' && room) {
+    if (phase === 'question' && room && currentQuestion) {
       // Prendre en compte les cibles dans room.players ET les cibles mémorisées depuis les rounds précédents
       const targetsFromRoom = room.players
         .filter(p => p.isTarget && p.status === 'active')
         .map(p => ({ 
           id: p.id, 
           name: p.name, 
-          targetRound: targetRound || currentRound // Utiliser la variable globale targetRound
+          targetRound: (p as any).targetRound || currentQuestion.index
         }));
       
-      // Ajouter la cible mémorisée si elle n'est pas déjà dans la liste
-      // IMPORTANT: On garde la cible mémorisée même si elle n'est plus dans room.players
-      // car elle peut être éliminée mais toujours visée dans les rounds suivants
+      // Ajouter toutes les cibles mémorisées qui ne sont pas déjà dans la liste
       const targets = [...targetsFromRoom];
       
-      if (currentTargetId && !targets.some(t => t.id === currentTargetId)) {
-        // Si la cible mémorisée n'est pas dans room.players, on la récupère depuis les résultats précédents
-        // ou on utilise les informations mémorisées
-        const memorizedTargetFromRoom = room.players.find(p => p.id === currentTargetId);
-        
-        if (memorizedTargetFromRoom) {
-          // La cible est toujours dans room.players
-          targets.push({ 
-            id: memorizedTargetFromRoom.id, 
-            name: memorizedTargetFromRoom.name, 
-            targetRound: targetRound || currentRound 
-          });
-        } else {
-          // La cible n'est plus dans room.players (éliminée ou inactive)
-          // On la garde quand même pour permettre les tirs dans les rounds suivants
-          // On utilise le nom mémorisé ou on le récupère depuis les résultats précédents
-          const memorizedTargetFromResults = roundResults.find(r => r.id === currentTargetId);
-          const targetName = memorizedTargetFromResults?.name || 'Cible';
+      // Parcourir toutes les cibles mémorisées
+      allTargets.forEach((memorizedTarget, targetId) => {
+        // Vérifier si cette cible n'est pas déjà dans la liste des cibles de room
+        if (!targets.some(t => t.id === targetId)) {
+          // Vérifier si la cible est toujours dans room.players (même si inactive)
+          const memorizedTargetFromRoom = room.players.find(p => p.id === targetId);
           
-          targets.push({ 
-            id: currentTargetId, 
-            name: targetName, 
-            targetRound: targetRound || currentRound 
-          });
+          if (memorizedTargetFromRoom) {
+            // La cible est toujours dans room.players
+            targets.push({ 
+              id: memorizedTargetFromRoom.id, 
+              name: memorizedTargetFromRoom.name, 
+              targetRound: memorizedTarget.targetRound
+            });
+          } else {
+            // La cible n'est plus dans room.players (éliminée ou inactive)
+            // On la garde quand même pour permettre les tirs dans les rounds suivants
+            targets.push({ 
+              id: targetId, 
+              name: memorizedTarget.name, 
+              targetRound: memorizedTarget.targetRound
+            });
+          }
         }
-      }
+      });
       
       setAvailableTargets(targets);
-      console.log(`[Target] Available targets updated:`, targets, `targetRound=${targetRound}, currentRound=${currentRound}`);
+      console.log(`[Target] Available targets updated:`, targets, `currentQuestionIndex=${currentQuestion.index}`);
     }
-  }, [phase, room, currentTargetId, targetRound, currentRound, roundResults]);
+  }, [phase, room, allTargets, currentQuestion]);
 
   // Calculer les résultats filtrés pour l'animation avec useMemo pour éviter les boucles infinies
   const filteredRoundResults = useMemo(() => {
@@ -384,6 +403,14 @@ export default function RoomPage() {
         )}
         {!room.started && (
           <div className="w-full flex flex-col items-center gap-4 mt-4">
+            {/* Demande de permission pour les notifications */}
+            <NotificationPermission 
+              className="w-full"
+              onPermissionGranted={() => {
+                console.log('Permission de notifications accordée');
+              }}
+            />
+            
             {isMJ ? (
               <button
                 data-testid="start-game-button"
@@ -466,16 +493,22 @@ export default function RoomPage() {
                         <div className="flex flex-col gap-2">
                           {availableTargets.map(target => {
                             // Vérifier que :
-                            // 1. La cible existe et est active
+                            // 1. La cible existe et est active (pas éliminée)
                             // 2. Le joueur ne se tire pas dessus lui-même
-                            // 3. Le round actuel est supérieur ou égal au round où la cible a été révélée
+                            // 3. Le round actuel est strictement supérieur au round où la cible a été révélée
                             // (permet de tirer dès le round suivant la révélation)
                             // OU si targetRound n'est pas défini, on peut toujours tirer (cible révélée dans un round précédent)
-                            const canShoot = target.id !== myId && 
-                                            (target.targetRound === undefined || 
-                                             currentQuestion?.index >= target.targetRound);
                             
-                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}`);
+                            // Vérifier si la cible est toujours active dans room.players
+                            const targetPlayer = room.players.find(p => p.id === target.id);
+                            const isTargetActive = targetPlayer && targetPlayer.status === 'active';
+                            
+                            const canShoot = target.id !== myId && 
+                                            isTargetActive &&
+                                            (target.targetRound === undefined || 
+                                             currentQuestion?.index > target.targetRound);
+                            
+                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}`);
                             
                             return canShoot && (
                               <Button
@@ -574,9 +607,9 @@ export default function RoomPage() {
                         // 1. Si c'est le round de révélation initial :
                         //    - Afficher en permanence si le joueur est cible (avant ET après l'animation)
                         // 2. Si c'est un round suivant :
-                        //    - Afficher en permanence si le joueur est la cible mémorisée
-                        const isInitialRevealRound = targetRound !== undefined && currentRound === targetRound;
-                        const isTargetPlayer = !!result.isTarget || (currentTargetId !== null && result.id === currentTargetId);
+                        //    - Afficher en permanence si le joueur est une cible mémorisée
+                        const isInitialRevealRound = targetRevealedInCurrentAnimation;
+                        const isTargetPlayer = !!result.isTarget || allTargets.has(result.id);
                         
                         let shouldShowTargetIcon = false;
                         
@@ -584,8 +617,8 @@ export default function RoomPage() {
                           // Round de révélation initial : afficher en permanence
                           shouldShowTargetIcon = isTargetPlayer;
                         } else {
-                          // Rounds suivants : afficher en permanence si c'est la cible mémorisée
-                          shouldShowTargetIcon = currentTargetId !== null && result.id === currentTargetId;
+                          // Rounds suivants : afficher en permanence si c'est une cible mémorisée
+                          shouldShowTargetIcon = allTargets.has(result.id);
                         }
                         
                         return shouldShowTargetIcon ? (
@@ -669,7 +702,7 @@ export default function RoomPage() {
                               <span>{player.name[0]?.toUpperCase() || '?'}</span>
                             </div>
                           )}
-                          {(player.isTarget || (currentTargetId && player.id === currentTargetId)) && (
+                          {(player.isTarget || allTargets.has(player.id)) && (
                             <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                               <FaCrosshairs />
                             </span>
@@ -724,9 +757,9 @@ export default function RoomPage() {
         {(!room.started || (phase !== 'question' && phase !== 'results')) && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full mt-6">
             {room.players.map((player) => {
-              // Affiche l'icône si le joueur est cible dans room.players OU si c'est le currentTargetId mémorisé
+              // Affiche l'icône si le joueur est cible dans room.players OU si c'est une cible mémorisée
               // L'icône doit rester visible en permanence une fois que la cible a été révélée
-              const isTarget = player.isTarget || (currentTargetId && player.id === currentTargetId);
+              const isTarget = player.isTarget || allTargets.has(player.id);
               return (
                 <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
                   <div className="relative">

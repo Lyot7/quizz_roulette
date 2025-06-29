@@ -441,19 +441,29 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       } else if (choice === 'shoot') {
         // Gestion du tir sur la cible
         console.log(`[Target] Player ${player.name} (${player.id}) attempting to shoot target`);
-        const target = room.players.find((p: Player) => p.isTarget && p.status === 'active');
+        
+        // Trouver toutes les cibles disponibles (support de plusieurs cibles)
+        const availableTargets = room.players.filter((p: Player) => 
+          p.isTarget && 
+          p.status === 'active' && 
+          p.id !== player.id // Le joueur ne peut pas se tirer dessus lui-même
+        );
+        
+        if (availableTargets.length === 0) {
+          console.log(`[Target] No targets available for shooting`);
+          callback({ points: player.points, error: 'Aucune cible à viser.' });
+          return;
+        }
+        
+        // Pour l'instant, on prend la première cible disponible
+        // TODO: Permettre au joueur de choisir quelle cible viser
+        const target = availableTargets[0];
         if (!target) {
-          console.log(`[Target] No target available for shooting`);
+          console.log(`[Target] No target found after filtering`);
           callback({ points: player.points, error: 'Aucune cible à viser.' });
           return;
         }
         console.log(`[Target] Found target: ${target.name} (${target.id})`);
-        
-        if (target.id === player.id) {
-          console.log(`[Target] Player trying to shoot themselves`);
-          callback({ points: player.points, error: 'Tu ne peux pas te tirer dessus toi-même.' });
-          return;
-        }
         
         // Vérifie si la cible peut être visée (round actuel > round où elle est devenue cible)
         const targetRound = (target as any)._targetRound;

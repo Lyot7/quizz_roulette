@@ -17,8 +17,22 @@ export default function RegisterServiceWorker() {
             return;
           }
           console.log("Tentative d'enregistrement du service worker...");
-          navigator.serviceWorker.register("/sw.js").then(() => {
-            console.log("Service worker enregistré !");
+          navigator.serviceWorker.register("/sw-custom.js").then((registration) => {
+            console.log("Service worker enregistré !", registration);
+            
+            registration.addEventListener('updatefound', () => {
+              const newWorker = registration.installing;
+              if (newWorker) {
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    console.log('Nouvelle version du service worker disponible');
+                    if (confirm('Une nouvelle version est disponible. Voulez-vous recharger la page ?')) {
+                      window.location.reload();
+                    }
+                  }
+                });
+              }
+            });
           }).catch(err => {
             console.error("Service worker registration failed:", err);
           });
