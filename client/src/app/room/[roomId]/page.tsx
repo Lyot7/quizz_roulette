@@ -716,6 +716,11 @@ export default function RoomPage() {
                               <FaCrosshairs />
                             </span>
                           )}
+                          {player.hasShield && (
+                            <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                              🛡️
+                            </span>
+                          )}
                         </div>
                         <span className="font-semibold text-lg text-center truncate w-full text-gray-400">{player.name}</span>
                         <span className="text-base text-gray-400 mt-1">Éliminé</span>
@@ -782,6 +787,11 @@ export default function RoomPage() {
                     {isTarget && (
                       <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
                         <FaCrosshairs />
+                      </span>
+                    )}
+                    {player.hasShield && (
+                      <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                        🛡️
                       </span>
                     )}
                   </div>

@@ -51,6 +51,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         masterId: room.masterId,
         started: room.started,
         id: room.id,
+        hasShield: !!(newPlayer as any)._hasShield
       });
       socket.join(room.id);
       callback(room.id);
@@ -81,7 +82,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         socket.emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -124,7 +126,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       io.to(roomId).emit('players_update', {
         players: room.players.map((p: Player) => ({
           ...p,
-          targetRound: (p as any)._targetRound
+          targetRound: (p as any)._targetRound,
+          hasShield: !!(p as any)._hasShield
         })),
         masterId: room.masterId,
         started: room.started,
@@ -241,6 +244,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (player as any)._hasShield = true;
         console.log(`[Shield] Target ${player.name} (${player.id}) gets shield for correct answer`);
       }
+      // Si le joueur est une cible et qu'il a mal répondu, il perd son bouclier
+      if (player.isTarget && !isCorrect) {
+        (player as any)._hasShield = false;
+        console.log(`[Shield] Target ${player.name} (${player.id}) loses shield for incorrect answer`);
+      }
       // MAJ stats : bonne/mauvaise réponse
       if (room.playerStats && room.playerStats[player.id]) {
         if (isCorrect) {
@@ -311,7 +319,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)._shotTargetThisRound;
           delete (p as any)._shotThisRound;
           delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
-          delete (p as any)._hasShield; // Nettoyer le bouclier à la fin du round
+          // NOTE: Ne PAS supprimer _hasShield ici, il doit persister jusqu'à ce que la cible soit touchée ou réponde mal
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
@@ -356,11 +364,19 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       io.to(roomId).emit('players_update', {
         players: room.players.map((p: Player) => ({
           ...p,
-          targetRound: (p as any)._targetRound
+          targetRound: (p as any)._targetRound,
+          hasShield: !!(p as any)._hasShield
         })),
         masterId: room.masterId,
         started: room.started,
         id: room.id,
+      });
+      
+      // Log pour déboguer la transmission du bouclier
+      room.players.forEach((p: Player) => {
+        if (p.isTarget) {
+          console.log(`[DEBUG Update] Player ${p.name} (${p.id}): isTarget=${p.isTarget}, _hasShield=${(p as any)._hasShield}, hasShield=${!!(p as any)._hasShield}`);
+        }
       });
     });
 
@@ -387,6 +403,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         player.points -= 1;
         (player as any)['_rouletteResult'] = 'Tu as perdu 1 point.';
         (player as any)._lastCorrect = false;
+        // Si le joueur est une cible, il perd son bouclier
+        if (player.isTarget) {
+          (player as any)._hasShield = false;
+          console.log(`[Shield] Target ${player.name} (${player.id}) loses shield for choosing to lose 1 point`);
+        }
         room.answersGiven.push(player.id);
         // MAJ stats : mauvaise réponse et points perdus
         if (room.playerStats && room.playerStats[player.id]) {
@@ -399,7 +420,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -442,6 +464,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
         (player as any)['_rouletteResult'] = rouletteResult;
         (player as any)._lastCorrect = false;
+        // Si le joueur est une cible, il perd son bouclier
+        if (player.isTarget) {
+          (player as any)._hasShield = false;
+          console.log(`[Shield] Target ${player.name} (${player.id}) loses shield for choosing roulette`);
+        }
         room.answersGiven.push(player.id);
         checkElimination(player, room, io, roomId, (result: any) => {
           // Callback pour l'élimination (ne rien faire de spécial)
@@ -450,7 +477,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -593,7 +621,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -651,7 +680,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)._shotTargetThisRound;
           delete (p as any)._shotThisRound;
           delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
-          delete (p as any)._hasShield; // Nettoyer le bouclier à la fin du round
+          // NOTE: Ne PAS supprimer _hasShield ici, il doit persister jusqu'à ce que la cible soit touchée ou réponde mal
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
@@ -707,7 +736,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -772,7 +802,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             io.to(roomId).emit('players_update', {
               players: room.players.map((p: Player) => ({
                 ...p,
-                targetRound: (p as any)._targetRound
+                targetRound: (p as any)._targetRound,
+                hasShield: !!(p as any)._hasShield
               })),
               masterId: room.masterId,
               started: room.started,
@@ -800,7 +831,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
-            targetRound: (p as any)._targetRound
+            targetRound: (p as any)._targetRound,
+            hasShield: !!(p as any)._hasShield
           })),
           masterId: room.masterId,
           started: room.started,
@@ -857,7 +889,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
               io.to(room.id).emit('players_update', {
                 players: room.players.map((p: Player) => ({
                   ...p,
-                  targetRound: (p as any)._targetRound
+                  targetRound: (p as any)._targetRound,
+                  hasShield: !!(p as any)._hasShield
                 })),
                 masterId: room.masterId,
                 started: room.started,
@@ -887,7 +920,8 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           io.to(room.id).emit('players_update', {
             players: room.players.map((p: Player) => ({
               ...p,
-              targetRound: (p as any)._targetRound
+              targetRound: (p as any)._targetRound,
+              hasShield: !!(p as any)._hasShield
             })),
             masterId: room.masterId,
             started: room.started,
