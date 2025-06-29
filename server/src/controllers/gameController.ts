@@ -477,8 +477,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         
         if (targetAnsweredCorrectly) {
           // La cible a un bouclier, elle ne perd pas de points
-          console.log(`[Target] Target has shield - no damage taken`);
-          (player as any)['_rouletteResult'] = `Tu as tiré sur la cible, mais elle avait un bouclier !`;
+          // MAIS le joueur qui tire perd 1 point (le "tir" rebondit)
+          console.log(`[Target] Target has shield - no damage taken, shooter loses 1 point`);
+          if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
+          player.points -= 1;
+          (player as any)['_rouletteResult'] = `Tu as tiré sur la cible, mais elle avait un bouclier ! Tu perds 1 point.`;
           (player as any)._lastCorrect = false;
           (target as any)['_rouletteResult'] = 'Tu as été visé mais ton bouclier t\'a protégé !';
           (target as any)._lastCorrect = targetAnsweredCorrectly; // Garde le statut correct
@@ -515,6 +518,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           if (eliminated) {
             target.isTarget = false;
             console.log(`[Target] Target eliminated, removing target status`);
+          }
+        }
+        
+        // Vérifie élimination du joueur qui tire s'il a perdu des points (bouclier)
+        if (targetAnsweredCorrectly) {
+          const eliminated = checkElimination(player, room, io, roomId, () => {}, false, (player as any)['_rouletteResult']);
+          if (eliminated) {
+            console.log(`[Target] Shooter eliminated due to shield rebound`);
           }
         }
         
