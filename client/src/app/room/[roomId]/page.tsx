@@ -68,6 +68,7 @@ export default function RoomPage() {
   const [currentTargetId, setCurrentTargetId] = useState<string | null>(null);
   const [currentRound, setCurrentRound] = useState(0);
   const [targetRound, setTargetRound] = useState<number | null>(null);
+  const [targetRevealedInCurrentAnimation, setTargetRevealedInCurrentAnimation] = useState(false);
   const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
   const [hasShotTarget, setHasShotTarget] = useState(false);
   const [shotTargetName, setShotTargetName] = useState<string | null>(null);
@@ -137,6 +138,7 @@ export default function RoomPage() {
       setQuestionSkipped(null);
       setRevealedEliminatedPlayers(new Set());
       setEliminatedPlayersByRound(new Map());
+      setTargetRevealedInCurrentAnimation(false);
       setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
     const handleGameOver = (data: { reason: string; winner?: Player }) => {
@@ -232,12 +234,13 @@ export default function RoomPage() {
   // Animation d'incrémentation des résultats (après le timeout initial)
   useEffect(() => {
     if (phase === 'results' && roundResults.length > 0 && currentResultIndex >= 0) {
-      // Si le joueur révélé à ce tour devient cible, on mémorise son ID
+      // Si le joueur révélé à ce tour devient cible, on mémorise son ID et son round
       const revealed = roundResults[currentResultIndex];
       if (revealed && revealed.rouletteResult === 'Tu deviens la cible !') {
-        console.log(`[DEBUG Animation] Joueur ${revealed.name} devient cible, mémorisation de l'ID: ${revealed.id}`);
+        console.log(`[DEBUG Animation] Joueur ${revealed.name} devient cible, mémorisation de l'ID: ${revealed.id}, round: ${revealed.targetRound}`);
         setCurrentTargetId(revealed.id);
-        setTargetRound(currentRound);
+        setTargetRound(revealed.targetRound || currentRound);
+        setTargetRevealedInCurrentAnimation(true);
       }
       
       // Si le joueur révélé est éliminé, l'ajouter à la liste des éliminés révélés
@@ -257,6 +260,7 @@ export default function RoomPage() {
           setPhase('question');
           setRoundResults([]);
           setCurrentResultIndex(0);
+          setTargetRevealedInCurrentAnimation(false);
           // Incrémenter le round courant
           setCurrentRound(prev => prev + 1);
         }, 3000);
@@ -264,17 +268,6 @@ export default function RoomPage() {
       }
     }
   }, [phase, roundResults, currentResultIndex]);
-
-  // Mettre à jour le round de la cible quand elle est révélée
-  useEffect(() => {
-    if (phase === 'results' && roundResults.length > 0) {
-      const target = roundResults.find(r => r.isTarget);
-      if (target) {
-        setCurrentTargetId(target.id);
-        setTargetRound(target.targetRound || currentRound);
-      }
-    }
-  }, [phase, roundResults, currentRound]);
 
   // Réinitialiser l'état du tir sur la cible à chaque nouvelle question
   useEffect(() => {
@@ -290,7 +283,11 @@ export default function RoomPage() {
       // Prendre en compte les cibles dans room.players ET les cibles mémorisées depuis les rounds précédents
       const targetsFromRoom = room.players
         .filter(p => p.isTarget && p.status === 'active')
-        .map(p => ({ id: p.id, name: p.name, targetRound: (p as any)._targetRound || currentRound }));
+        .map(p => ({ 
+          id: p.id, 
+          name: p.name, 
+          targetRound: targetRound || currentRound // Utiliser la variable globale targetRound
+        }));
       
       // Ajouter la cible mémorisée si elle n'est pas déjà dans la liste et qu'elle est toujours active
       const memorizedTarget = currentTargetId ? room.players.find(p => p.id === currentTargetId && p.status === 'active') : null;
@@ -305,7 +302,7 @@ export default function RoomPage() {
       }
       
       setAvailableTargets(targets);
-      console.log(`[Target] Available targets updated:`, targets);
+      console.log(`[Target] Available targets updated:`, targets, `targetRound=${targetRound}, currentRound=${currentRound}`);
     }
   }, [phase, room, currentTargetId, targetRound, currentRound]);
 
@@ -552,12 +549,23 @@ export default function RoomPage() {
                         </div>
                       )}
                       {(() => {
-                        // Afficher l'icône de cible si :
-                        // 1. Le joueur est révélé comme cible (isTarget + déjà révélé)
-                        // 2. OU le joueur est mémorisé comme cible (currentTargetId)
-                        const shouldShowTargetIcon = 
-                          (result.isTarget && (currentResultIndex === -1 || animationIndex <= currentResultIndex)) ||
-                          (currentTargetId && result.id === currentTargetId);
+                        // Afficher l'icône de cible selon les règles suivantes :
+                        // 1. Si c'est le round de révélation initial :
+                        //    - Afficher en permanence si le joueur est cible (avant ET après l'animation)
+                        // 2. Si c'est un round suivant :
+                        //    - Afficher en permanence si le joueur est la cible mémorisée
+                        const isInitialRevealRound = targetRound !== undefined && currentRound === targetRound;
+                        const isTargetPlayer = !!result.isTarget || (currentTargetId !== null && result.id === currentTargetId);
+                        
+                        let shouldShowTargetIcon = false;
+                        
+                        if (isInitialRevealRound) {
+                          // Round de révélation initial : afficher en permanence
+                          shouldShowTargetIcon = isTargetPlayer;
+                        } else {
+                          // Rounds suivants : afficher en permanence si c'est la cible mémorisée
+                          shouldShowTargetIcon = currentTargetId !== null && result.id === currentTargetId;
+                        }
                         
                         return shouldShowTargetIcon ? (
                           <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
