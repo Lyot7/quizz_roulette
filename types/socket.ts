@@ -20,7 +20,7 @@ export interface ClientToServerEvents {
 
   // Gestion du jeu
   'answer_question': (roomId: string, selected: string[], callback: (result: { correct: boolean; points: number; error?: string }) => void) => void;
-  'roulette_choice': (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (res: any) => void) => void;
+  'roulette_choice': (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (res: any) => void, targetId?: string) => void;
 }
 
 // Événements envoyés du serveur vers le client

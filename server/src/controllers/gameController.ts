@@ -355,7 +355,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
      * - Empêche l'appel si le joueur n'est pas concerné
      * - Applique l'effet roulette
      */
-    socket.on('roulette_choice', (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (result: { points: number; eliminated?: boolean; rouletteResult?: string; error?: string; }) => void) => {
+    socket.on('roulette_choice', (roomId: string, choice: 'lose1' | 'roulette' | 'shoot', callback: (result: { points: number; eliminated?: boolean; rouletteResult?: string; error?: string; }) => void, targetId?: string) => {
       const room = roomService.getRoom(roomId);
       if (!room) return;
       const player = room.players.find((p: Player) => p.id === socket.id);
@@ -427,7 +427,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (player as any)['_rouletteResult'] = rouletteResult;
         (player as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
-        checkElimination(player, room, io, roomId, callback, false, rouletteResult);
+        checkElimination(player, room, io, roomId, callback);
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
@@ -442,30 +442,43 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         // Gestion du tir sur la cible
         console.log(`[Target] Player ${player.name} (${player.id}) attempting to shoot target`);
         
-        // Trouver toutes les cibles disponibles (support de plusieurs cibles)
-        const availableTargets = room.players.filter((p: Player) => 
-          p.isTarget && 
-          p.status === 'active' && 
+        // Vérifier que targetId est fourni
+        if (!targetId) {
+          console.log(`[Target] No target ID provided`);
+          callback({ points: player.points, error: 'Aucune cible spécifiée.' });
+          return;
+        }
+        
+        // Trouver la cible spécifiée
+        const target = room.players.find((p: Player) => 
+          p.id === targetId && 
           p.id !== player.id // Le joueur ne peut pas se tirer dessus lui-même
         );
         
-        if (availableTargets.length === 0) {
-          console.log(`[Target] No targets available for shooting`);
-          callback({ points: player.points, error: 'Aucune cible à viser.' });
-          return;
-        }
-        
-        // Pour l'instant, on prend la première cible disponible
-        // TODO: Permettre au joueur de choisir quelle cible viser
-        const target = availableTargets[0];
         if (!target) {
-          console.log(`[Target] No target found after filtering`);
-          callback({ points: player.points, error: 'Aucune cible à viser.' });
+          console.log(`[Target] Target ${targetId} not found`);
+          callback({ points: player.points, error: 'Cible non trouvée.' });
           return;
         }
-        console.log(`[Target] Found target: ${target.name} (${target.id})`);
         
-        // Vérifie si la cible peut être visée (round actuel > round où elle est devenue cible)
+        // Vérifier que la cible peut être visée (soit isTarget, soit a un targetRound défini)
+        const hasTargetRound = typeof (target as any)._targetRound === 'number';
+        if (!target.isTarget && !hasTargetRound) {
+          console.log(`[Target] Target ${target.name} is not a valid target (no isTarget flag and no targetRound)`);
+          callback({ points: player.points, error: 'Cette cible ne peut pas être visée.' });
+          return;
+        }
+        
+        // Vérifier que la cible n'est pas éliminée (on ne peut pas tirer sur une cible éliminée)
+        if (target.status === 'eliminated') {
+          console.log(`[Target] Target ${target.name} is eliminated, cannot be shot`);
+          callback({ points: player.points, error: 'Cette cible a été éliminée.' });
+          return;
+        }
+        
+        console.log(`[Target] Found target: ${target.name} (${target.id}), isTarget: ${target.isTarget}, hasTargetRound: ${hasTargetRound}`);
+        
+        // Vérifie si la cible peut être visée (round actuel >= round où elle est devenue cible + 1)
         const targetRound = (target as any)._targetRound;
         console.log(`[Target] Current round: ${room.currentQuestionIndex}, Target round: ${targetRound}`);
         if (typeof targetRound === 'number' && room.currentQuestionIndex <= targetRound) {
@@ -486,15 +499,16 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         console.log(`[Target] Target answered correctly: ${targetAnsweredCorrectly}, has shield: ${targetAnsweredCorrectly}`);
         
         if (targetAnsweredCorrectly) {
-          // La cible a un bouclier, elle ne perd pas de points
-          // MAIS le joueur qui tire perd 1 point (le "tir" rebondit)
+          // La cible a un bouclier, elle ne perd PAS de points
+          // Le joueur qui tire perd 1 point (le "tir" rebondit)
           console.log(`[Target] Target has shield - no damage taken, shooter loses 1 point`);
           if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
           player.points -= 1;
           (player as any)['_rouletteResult'] = `Tu as tiré sur la cible, mais elle avait un bouclier ! Tu perds 1 point.`;
           (player as any)._lastCorrect = false;
           (target as any)['_rouletteResult'] = 'Tu as été visé mais ton bouclier t\'a protégé !';
-          (target as any)._lastCorrect = targetAnsweredCorrectly; // Garde le statut correct
+          // IMPORTANT: La cible garde ses points et son statut correct
+          // (target as any)._lastCorrect reste true pour maintenir le bouclier
         } else {
           // La cible n'a pas de bouclier, elle perd 1 point
           console.log(`[Target] Target has no shield - taking damage`);
@@ -522,7 +536,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         
         console.log(`[Target] Shot completed. Target points: ${target.points}, Player points: ${player.points}`);
         
-        // Vérifie élimination de la cible seulement si elle a perdu des points
+        // Vérifie élimination de la cible seulement si elle a perdu des points (pas de bouclier)
         if (!targetAnsweredCorrectly) {
           const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
           if (eliminated) {
@@ -530,6 +544,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             console.log(`[Target] Target eliminated, removing target status`);
           }
         }
+        // NOTE: Si la cible a un bouclier, elle ne peut pas être éliminée par ce tir
         
         // Vérifie élimination du joueur qui tire s'il a perdu des points (bouclier)
         if (targetAnsweredCorrectly) {
@@ -538,6 +553,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             console.log(`[Target] Shooter eliminated due to shield rebound`);
           }
         }
+        
+        // IMPORTANT: Toujours vérifier l'élimination du joueur qui tire (même s'il n'a pas perdu de points)
+        // pour que le serveur reconnaisse qu'il a fait un choix
+        checkElimination(player, room, io, roomId, () => {}, false, (player as any)['_rouletteResult']);
         
         callback({ points: player.points });
         io.to(roomId).emit('players_update', {

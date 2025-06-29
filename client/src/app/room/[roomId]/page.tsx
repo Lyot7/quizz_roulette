@@ -80,8 +80,9 @@ export default function RoomPage() {
   const [questionSkipped, setQuestionSkipped] = useState<{ index: number; total: number; message: string } | null>(null);
   const [revealedEliminatedPlayers, setRevealedEliminatedPlayers] = useState<Set<string>>(new Set());
   const [eliminatedPlayersByRound, setEliminatedPlayersByRound] = useState<Map<string, number>>(new Map());
-  const [hasNotifiedGameStart, setHasNotifiedGameStart] = useState(false);
+  const hasNotifiedGameStartRef = useRef(false);
   const [allTargets, setAllTargets] = useState<Map<string, {id: string, name: string, targetRound: number}>>(new Map());
+  const [targetsRevealedInCurrentAnimation, setTargetsRevealedInCurrentAnimation] = useState<Set<string>>(new Set());
 
   // Masquer automatiquement la notification de changement de MJ après 5 secondes
   useEffect(() => {
@@ -147,9 +148,9 @@ export default function RoomPage() {
       setRoom(prev => prev ? { ...prev, started: true } : prev);
       
       // Notification de début de jeu (seulement pour la première question - index 0)
-      if (!hasNotifiedGameStart && data.index === 0) {
+      if (!hasNotifiedGameStartRef.current && data.index === 0) {
         notifyGameStarted();
-        setHasNotifiedGameStart(true);
+        hasNotifiedGameStartRef.current = true;
       }
     };
     const handleGameOver = (data: { reason: string; winner?: Player }) => {
@@ -257,6 +258,8 @@ export default function RoomPage() {
           name: revealed.name,
           targetRound: revealed.targetRound || questionIndex
         }));
+        // Marquer cette cible comme révélée dans l'animation actuelle
+        setTargetsRevealedInCurrentAnimation(prev => new Set([...prev, revealed.id]));
         setTargetRevealedInCurrentAnimation(true);
       }
       
@@ -283,6 +286,7 @@ export default function RoomPage() {
           setRoundResults([]);
           setCurrentResultIndex(0);
           setTargetRevealedInCurrentAnimation(false);
+          setTargetsRevealedInCurrentAnimation(new Set());
           // Incrémenter le round courant
           setCurrentRound(prev => prev + 1);
         }, 3000);
@@ -308,7 +312,7 @@ export default function RoomPage() {
         .map(p => ({ 
           id: p.id, 
           name: p.name, 
-          targetRound: (p as any).targetRound || currentQuestion.index
+          targetRound: typeof (p as any).targetRound === 'number' ? (p as any).targetRound : currentQuestion.index
         }));
       
       // Ajouter toutes les cibles mémorisées qui ne sont pas déjà dans la liste
@@ -470,45 +474,42 @@ export default function RoomPage() {
                   <div className="mt-4 flex flex-col gap-2 items-center">
                     <div className="text-base text-neutral-700 mb-2">Que veux-tu faire ?</div>
                     <div className="flex gap-4 flex-wrap justify-center">
-                      <Button 
-                        data-testid="lose-1-point-button"
-                        onClick={() => {
-                        if (!socket || !socket.emit) return;
-                        socket.emit('roulette_choice', room.id, 'lose1', (res: any) => {
-                          setRouletteResult(res.rouletteResult || 'Tu as perdu 1 point.');
-                          setLastResult(r => r ? { ...r, points: res.points } : r);
-                        });
-                      }} className="bg-red-500 hover:bg-red-600 text-white">Perdre 1 point</Button>
-                      <Button 
-                        data-testid="roulette-button"
-                        onClick={() => {
-                        if (!socket || !socket.emit) return;
-                        socket.emit('roulette_choice', room.id, 'roulette', (res: any) => {
-                          setRouletteResult('Et la sentence est irrévocable.');
-                          setLastResult(r => r ? { ...r, points: res.points } : r);
-                        });
-                      }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
-                      {/* Bouton Tirer sur la cible : seulement si une cible existe, n'est pas le joueur courant, et peut être visée */}
-                      {availableTargets.length > 0 && !hasShotTarget && (
-                        <div className="flex flex-col gap-2">
-                          {availableTargets.map(target => {
-                            // Vérifier que :
-                            // 1. La cible existe et est active (pas éliminée)
-                            // 2. Le joueur ne se tire pas dessus lui-même
-                            // 3. Le round actuel est strictement supérieur au round où la cible a été révélée
-                            // (permet de tirer dès le round suivant la révélation)
-                            // OU si targetRound n'est pas défini, on peut toujours tirer (cible révélée dans un round précédent)
-                            
+                      {!hasShotTarget && (
+                        <>
+                          <Button 
+                            data-testid="lose-1-point-button"
+                            onClick={() => {
+                            if (!socket || !socket.emit) return;
+                            socket.emit('roulette_choice', room.id, 'lose1', (res: any) => {
+                              setRouletteResult(res.rouletteResult || 'Tu as perdu 1 point.');
+                              setLastResult(r => r ? { ...r, points: res.points } : r);
+                            });
+                          }} className="bg-red-500 hover:bg-red-600 text-white">Perdre 1 point</Button>
+                          <Button 
+                            data-testid="roulette-button"
+                            onClick={() => {
+                            if (!socket || !socket.emit) return;
+                            socket.emit('roulette_choice', room.id, 'roulette', (res: any) => {
+                              setRouletteResult('Et la sentence est irrévocable.');
+                              setLastResult(r => r ? { ...r, points: res.points } : r);
+                            });
+                          }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
+                          {/* Boutons Tirer sur les cibles : seulement si des cibles existent et ne sont pas le joueur courant */}
+                          {availableTargets.length > 0 && availableTargets.map(target => {
                             // Vérifier si la cible est toujours active dans room.players
                             const targetPlayer = room.players.find(p => p.id === target.id);
                             const isTargetActive = targetPlayer && targetPlayer.status === 'active';
+                            const isTargetEliminated = targetPlayer && targetPlayer.status === 'eliminated';
                             
+                            // Pour les cibles mémorisées, on peut tirer même si elles ne sont plus actives
+                            // MAIS on ne peut pas tirer sur les cibles éliminées
                             const canShoot = target.id !== myId && 
-                                            isTargetActive &&
+                                            !isTargetEliminated &&
+                                            (isTargetActive || allTargets.has(target.id)) &&
                                             (target.targetRound === undefined || 
-                                             currentQuestion?.index > target.targetRound);
+                                             (typeof target.targetRound === 'number' && currentQuestion?.index >= target.targetRound + 1));
                             
-                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}`);
+                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}, isEliminated=${isTargetEliminated}, hasTargetRound=${typeof target.targetRound === 'number'}, allTargetsHas=${allTargets.has(target.id)}`);
                             
                             return canShoot && (
                               <Button
@@ -521,9 +522,9 @@ export default function RoomPage() {
                                   setShotTargetName(target.name);
                                   socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
                                     console.log(`[Target UI] Shot result:`, res);
+                                    setRouletteResult(res.rouletteResult || 'Tu as tiré sur la cible.');
                                     setLastResult(r => r ? { ...r, points: res.points } : r);
-                                    setRouletteResult(`Vous avez tiré sur ${target.name}`);
-                                  });
+                                  }, target.id);
                                 }}
                                 className="bg-black hover:bg-gray-800 text-white"
                               >
@@ -532,6 +533,11 @@ export default function RoomPage() {
                               </Button>
                             );
                           })}
+                        </>
+                      )}
+                      {hasShotTarget && shotTargetName && (
+                        <div className="text-base text-neutral-700">
+                          Vous avez tiré sur {shotTargetName}. En attente des autres joueurs...
                         </div>
                       )}
                     </div>
@@ -605,17 +611,18 @@ export default function RoomPage() {
                       {(() => {
                         // Afficher l'icône de cible selon les règles suivantes :
                         // 1. Si c'est le round de révélation initial :
-                        //    - Afficher en permanence si le joueur est cible (avant ET après l'animation)
+                        //    - Afficher seulement si cette cible spécifique a été révélée dans l'animation actuelle
                         // 2. Si c'est un round suivant :
-                        //    - Afficher en permanence si le joueur est une cible mémorisée
+                        //    - Afficher en permanence si c'est une cible mémorisée
                         const isInitialRevealRound = targetRevealedInCurrentAnimation;
                         const isTargetPlayer = !!result.isTarget || allTargets.has(result.id);
+                        const isRevealedInCurrentAnimation = targetsRevealedInCurrentAnimation.has(result.id);
                         
                         let shouldShowTargetIcon = false;
                         
                         if (isInitialRevealRound) {
-                          // Round de révélation initial : afficher en permanence
-                          shouldShowTargetIcon = isTargetPlayer;
+                          // Round de révélation initial : afficher seulement si cette cible a été révélée
+                          shouldShowTargetIcon = isRevealedInCurrentAnimation;
                         } else {
                           // Rounds suivants : afficher en permanence si c'est une cible mémorisée
                           shouldShowTargetIcon = allTargets.has(result.id);
