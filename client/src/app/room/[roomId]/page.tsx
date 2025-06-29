@@ -495,23 +495,26 @@ export default function RoomPage() {
                             });
                           }} className="bg-yellow-500 hover:bg-yellow-600 text-white">Jouer à la roulette russe</Button>
                           {/* Boutons Tirer sur les cibles : seulement si des cibles existent et ne sont pas le joueur courant */}
-                          {availableTargets.length > 0 && availableTargets.map(target => {
-                            // Vérifier si la cible est toujours active dans room.players
-                            const targetPlayer = room.players.find(p => p.id === target.id);
-                            const isTargetActive = targetPlayer && targetPlayer.status === 'active';
-                            const isTargetEliminated = targetPlayer && targetPlayer.status === 'eliminated';
-                            
-                            // Pour les cibles mémorisées, on peut tirer même si elles ne sont plus actives
-                            // MAIS on ne peut pas tirer sur les cibles éliminées
-                            const canShoot = target.id !== myId && 
-                                            !isTargetEliminated &&
-                                            (isTargetActive || allTargets.has(target.id)) &&
-                                            (target.targetRound === undefined || 
-                                             (typeof target.targetRound === 'number' && currentQuestion?.index >= target.targetRound + 1));
-                            
-                            console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}, isEliminated=${isTargetEliminated}, hasTargetRound=${typeof target.targetRound === 'number'}, allTargetsHas=${allTargets.has(target.id)}`);
-                            
-                            return canShoot && (
+                          {availableTargets.length > 0 && availableTargets
+                            .filter(target => {
+                              // Vérifier si la cible est toujours active dans room.players
+                              const targetPlayer = room.players.find(p => p.id === target.id);
+                              const isTargetActive = targetPlayer && targetPlayer.status === 'active';
+                              const isTargetEliminated = targetPlayer && targetPlayer.status === 'eliminated';
+                              
+                              // Pour les cibles mémorisées, on peut tirer même si elles ne sont plus actives
+                              // MAIS on ne peut pas tirer sur les cibles éliminées
+                              const canShoot = target.id !== myId && 
+                                              !isTargetEliminated &&
+                                              (isTargetActive || allTargets.has(target.id)) &&
+                                              (target.targetRound === undefined || 
+                                               (typeof target.targetRound === 'number' && currentQuestion?.index >= target.targetRound + 1));
+                              
+                              console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}, isEliminated=${isTargetEliminated}, hasTargetRound=${typeof target.targetRound === 'number'}, allTargetsHas=${allTargets.has(target.id)}`);
+                              
+                              return canShoot;
+                            })
+                            .map(target => (
                               <Button
                                 key={target.id}
                                 data-testid="shoot-target-button"
@@ -531,8 +534,7 @@ export default function RoomPage() {
                                 <FaCrosshairs className="inline-block mr-2" />
                                 Tirer sur {target.name}
                               </Button>
-                            );
-                          })}
+                            ))}
                         </>
                       )}
                       {hasShotTarget && shotTargetName && (

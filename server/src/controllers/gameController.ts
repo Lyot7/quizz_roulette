@@ -159,6 +159,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     function emitQuestion(room: any, questionIndex: number) {
       const questions = (room as any).questions as Question[];
       (room as any).activePlayersAtRoundStart = room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
+      room.answersGiven = []; // Réinitialiser answersGiven au début de chaque question
       
       // Envoyer la question uniquement aux joueurs actifs
       const activePlayers = room.players.filter((p: Player) => p.status === 'active');
@@ -235,6 +236,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const pointsBefore = player.points;
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       (player as any)._lastCorrect = isCorrect;
+      // Si le joueur est une cible et qu'il a bien répondu, il obtient un bouclier
+      if (player.isTarget && isCorrect) {
+        (player as any)._hasShield = true;
+        console.log(`[Shield] Target ${player.name} (${player.id}) gets shield for correct answer`);
+      }
       // MAJ stats : bonne/mauvaise réponse
       if (room.playerStats && room.playerStats[player.id]) {
         if (isCorrect) {
@@ -256,9 +262,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       // Vérifie élimination (ne plus envoyer game_over ici)
       checkElimination(player, room, io, roomId, callback, isCorrect, undefined, true);
       // Si tous les joueurs actifs ont répondu, ENVOIE LES RESULTATS DE ROUND
-      (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
+      // NE PAS recalculer activePlayersAtRoundStart ici, utiliser celui initialisé au début de la question
       room.answersGiven = room.answersGiven || [];
+      console.log(`[Round] Checking if all players have answered: ${(room.answersGiven as string[]).length}/${(room as any).activePlayersAtRoundStart.length}`);
       if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
+        console.log(`[Round] All players have answered! Proceeding to round results.`);
         // Construction des résultats de round - seulement les joueurs actifs et éliminés du round actuel
         const playersToInclude = room.players.filter((p: Player) => 
           p.status === 'active' || 
@@ -279,8 +287,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             targetRound: (p as any)._targetRound,
             stats: room.playerStats ? room.playerStats[p.id] : undefined,
             shotTargetThisRound: !!(p as any)._shotTargetThisRound,
-            hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
+            hasShield: !!(p as any)._hasShield, // Bouclier si le flag _hasShield est défini
           };
+          
+          // Log pour déboguer le bouclier
+          if (p.isTarget) {
+            console.log(`[DEBUG Shield] Player ${p.name} (${p.id}): isTarget=${p.isTarget}, _hasShield=${(p as any)._hasShield}, hasShield=${result.hasShield}, points=${p.points}`);
+          }
           
           // Log pour déboguer le message "Tu deviens la cible"
           if ((p as any)['_rouletteResult'] === 'Tu deviens la cible !') {
@@ -298,6 +311,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)._shotTargetThisRound;
           delete (p as any)._shotThisRound;
           delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
+          delete (p as any)._hasShield; // Nettoyer le bouclier à la fin du round
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
@@ -361,7 +375,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const player = room.players.find((p: Player) => p.id === socket.id);
       if (!player || player.status !== 'active') return;
       if (!room.answersGiven || room.answersGiven.includes(player.id)) {
-        callback({ points: player.points, error: 'Déjà répondu ou non concerné.' });
+        if (callback) callback({ points: player.points, error: 'Déjà répondu ou non concerné.' });
         return;
       }
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
@@ -378,8 +392,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         if (room.playerStats && room.playerStats[player.id]) {
           room.playerStats[player.id]!.totalAnswers++;
         }
-        checkElimination(player, room, io, roomId, callback);
-        callback({ points: player.points });
+        checkElimination(player, room, io, roomId, (result: any) => {
+          // Callback pour l'élimination (ne rien faire de spécial)
+        }, false, (player as any)['_rouletteResult']);
+        if (callback) callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
@@ -427,8 +443,10 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (player as any)['_rouletteResult'] = rouletteResult;
         (player as any)._lastCorrect = false;
         room.answersGiven.push(player.id);
-        checkElimination(player, room, io, roomId, callback);
-        callback({ points: player.points });
+        checkElimination(player, room, io, roomId, (result: any) => {
+          // Callback pour l'élimination (ne rien faire de spécial)
+        }, false, (player as any)['_rouletteResult']);
+        if (callback) callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
@@ -445,7 +463,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         // Vérifier que targetId est fourni
         if (!targetId) {
           console.log(`[Target] No target ID provided`);
-          callback({ points: player.points, error: 'Aucune cible spécifiée.' });
+          if (callback) callback({ points: player.points, error: 'Aucune cible spécifiée.' });
           return;
         }
         
@@ -457,7 +475,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         
         if (!target) {
           console.log(`[Target] Target ${targetId} not found`);
-          callback({ points: player.points, error: 'Cible non trouvée.' });
+          if (callback) callback({ points: player.points, error: 'Cible non trouvée.' });
           return;
         }
         
@@ -465,14 +483,14 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         const hasTargetRound = typeof (target as any)._targetRound === 'number';
         if (!target.isTarget && !hasTargetRound) {
           console.log(`[Target] Target ${target.name} is not a valid target (no isTarget flag and no targetRound)`);
-          callback({ points: player.points, error: 'Cette cible ne peut pas être visée.' });
+          if (callback) callback({ points: player.points, error: 'Cette cible ne peut pas être visée.' });
           return;
         }
         
         // Vérifier que la cible n'est pas éliminée (on ne peut pas tirer sur une cible éliminée)
         if (target.status === 'eliminated') {
           console.log(`[Target] Target ${target.name} is eliminated, cannot be shot`);
-          callback({ points: player.points, error: 'Cette cible a été éliminée.' });
+          if (callback) callback({ points: player.points, error: 'Cette cible a été éliminée.' });
           return;
         }
         
@@ -483,44 +501,56 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         console.log(`[Target] Current round: ${room.currentQuestionIndex}, Target round: ${targetRound}`);
         if (typeof targetRound === 'number' && room.currentQuestionIndex <= targetRound) {
           console.log(`[Target] Target cannot be shot this round (protection period)`);
-          callback({ points: player.points, error: 'La cible ne peut pas être visée au round où elle est devenue cible.' });
+          if (callback) callback({ points: player.points, error: 'La cible ne peut pas être visée au round où elle est devenue cible.' });
           return;
         }
         
         // Vérifie si le joueur a déjà tiré sur la cible ce round
         if ((target as any)._shotThisRound?.includes(player.id)) {
           console.log(`[Target] Player already shot target this round`);
-          callback({ points: player.points, error: 'Tu as déjà tiré sur la cible ce round.' });
+          if (callback) callback({ points: player.points, error: 'Tu as déjà tiré sur la cible ce round.' });
           return;
         }
         
-        // Vérifie si la cible a un bouclier (a bien répondu ce round)
-        const targetAnsweredCorrectly = !!(target as any)._lastCorrect;
-        console.log(`[Target] Target answered correctly: ${targetAnsweredCorrectly}, has shield: ${targetAnsweredCorrectly}`);
+        // Vérifie si la cible a un bouclier (a bien répondu à la question précédente)
+        // Utiliser un flag spécifique au bouclier qui persiste entre les questions
+        const targetHasShield = !!(target as any)._hasShield;
+        console.log(`[Target] Target ${target.name} (${target.id}): targetHasShield=${targetHasShield}, _hasShield=${(target as any)._hasShield}, isTarget=${target.isTarget}, points before shot=${target.points}`);
         
-        if (targetAnsweredCorrectly) {
+        if (targetHasShield) {
           // La cible a un bouclier, elle ne perd PAS de points
-          // Le joueur qui tire perd 1 point (le "tir" rebondit)
-          console.log(`[Target] Target has shield - no damage taken, shooter loses 1 point`);
+          // Le joueur qui tire perd 1 point (le bouclier renvoie le tir)
+          console.log(`[Target] Target has shield - no damage taken, shooter loses 1 point due to shield`);
+          console.log(`[Target] Player ${player.name} points before: ${player.points}`);
           if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
           player.points -= 1;
+          console.log(`[Target] Player ${player.name} points after: ${player.points}`);
           (player as any)['_rouletteResult'] = `Tu as tiré sur la cible, mais elle avait un bouclier ! Tu perds 1 point.`;
           (player as any)._lastCorrect = false;
           (target as any)['_rouletteResult'] = 'Tu as été visé mais ton bouclier t\'a protégé !';
           // IMPORTANT: La cible garde ses points et son statut correct
-          // (target as any)._lastCorrect reste true pour maintenir le bouclier
+          // Le bouclier reste actif pour ce round
+          console.log(`[Target] Target ${target.name} points after shield (should be unchanged): ${target.points}`);
         } else {
           // La cible n'a pas de bouclier, elle perd 1 point
           console.log(`[Target] Target has no shield - taking damage`);
+          console.log(`[Target] Target ${target.name} points before: ${target.points}`);
           if (typeof (target as any)['_pointsBefore'] !== 'number') (target as any)['_pointsBefore'] = target.points;
           target.points -= 1;
+          console.log(`[Target] Target ${target.name} points after: ${target.points}`);
           (player as any)['_rouletteResult'] = `Tu as tiré sur la cible.`;
           (player as any)._lastCorrect = false;
           (target as any)['_rouletteResult'] = 'Tu as été visé par un autre joueur !';
           (target as any)._lastCorrect = false;
         }
         
+        // Supprimer le bouclier de la cible après avoir été touchée (même si elle en avait un)
+        (target as any)._hasShield = false;
+        console.log(`[Target] Target ${target.name} shield removed after being shot`);
+        
         room.answersGiven.push(player.id);
+        console.log(`[Target] Player ${player.name} added to answersGiven. Total answers: ${room.answersGiven.length}/${(room as any).activePlayersAtRoundStart.length}`);
+        
         // MAJ stats : points donnés à la cible
         if (room.playerStats && room.playerStats[player.id]) {
           room.playerStats[player.id]!.targetedCount++;
@@ -535,10 +565,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (target as any)._shotThisRound.push(player.id);
         
         console.log(`[Target] Shot completed. Target points: ${target.points}, Player points: ${player.points}`);
+        console.log(`[Target] Player ${player.name} has completed their choice and is now waiting for other players`);
         
         // Vérifie élimination de la cible seulement si elle a perdu des points (pas de bouclier)
-        if (!targetAnsweredCorrectly) {
-          const eliminated = checkElimination(target, room, io, roomId, () => {}, false, (target as any)['_rouletteResult']);
+        if (!targetHasShield) {
+          const eliminated = checkElimination(target, room, io, roomId, (result: any) => {
+            // Callback pour l'élimination de la cible (ne rien faire de spécial)
+          }, false, (target as any)['_rouletteResult']);
           if (eliminated) {
             target.isTarget = false;
             console.log(`[Target] Target eliminated, removing target status`);
@@ -547,18 +580,16 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         // NOTE: Si la cible a un bouclier, elle ne peut pas être éliminée par ce tir
         
         // Vérifie élimination du joueur qui tire s'il a perdu des points (bouclier)
-        if (targetAnsweredCorrectly) {
-          const eliminated = checkElimination(player, room, io, roomId, () => {}, false, (player as any)['_rouletteResult']);
+        if (targetHasShield) {
+          const eliminated = checkElimination(player, room, io, roomId, (result: any) => {
+            // Callback pour l'élimination du tireur (ne rien faire de spécial)
+          }, false, (player as any)['_rouletteResult']);
           if (eliminated) {
             console.log(`[Target] Shooter eliminated due to shield rebound`);
           }
         }
         
-        // IMPORTANT: Toujours vérifier l'élimination du joueur qui tire (même s'il n'a pas perdu de points)
-        // pour que le serveur reconnaisse qu'il a fait un choix
-        checkElimination(player, room, io, roomId, () => {}, false, (player as any)['_rouletteResult']);
-        
-        callback({ points: player.points });
+        if (callback) callback({ points: player.points });
         io.to(roomId).emit('players_update', {
           players: room.players.map((p: Player) => ({
             ...p,
@@ -571,9 +602,11 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       }
       
       // Vérifie si tous les joueurs ont répondu (après roulette OU perte de point OU shoot)
-      (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart || room.players.filter((p: Player) => p.status === 'active').map((p: Player) => p.id);
+      // NE PAS recalculer activePlayersAtRoundStart ici, utiliser celui initialisé au début de la question
       room.answersGiven = room.answersGiven || [];
+      console.log(`[Round] Checking if all players have answered: ${(room.answersGiven as string[]).length}/${(room as any).activePlayersAtRoundStart.length}`);
       if ((room.answersGiven as string[]).length >= (room as any).activePlayersAtRoundStart.length) {
+        console.log(`[Round] All players have answered! Proceeding to round results.`);
         // Construction des résultats de round - seulement les joueurs actifs et éliminés du round actuel
         const playersToInclude = room.players.filter((p: Player) => 
           p.status === 'active' || 
@@ -594,8 +627,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             targetRound: (p as any)._targetRound,
             stats: room.playerStats ? room.playerStats[p.id] : undefined,
             shotTargetThisRound: !!(p as any)._shotTargetThisRound,
-            hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
+            hasShield: !!(p as any)._hasShield, // Bouclier si le flag _hasShield est défini
           };
+          
+          // Log pour déboguer le bouclier
+          if (p.isTarget) {
+            console.log(`[DEBUG Shield] Player ${p.name} (${p.id}): isTarget=${p.isTarget}, _hasShield=${(p as any)._hasShield}, hasShield=${result.hasShield}, points=${p.points}`);
+          }
           
           // Log pour déboguer le message "Tu deviens la cible"
           if ((p as any)['_rouletteResult'] === 'Tu deviens la cible !') {
@@ -613,6 +651,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           delete (p as any)._shotTargetThisRound;
           delete (p as any)._shotThisRound;
           delete (p as any)._eliminatedThisRound; // Nettoyer le flag d'élimination du round
+          delete (p as any)._hasShield; // Nettoyer le bouclier à la fin du round
         });
         // Attendre 2s avant d'envoyer la prochaine question ou la fin de partie
         setTimeout(() => {
