@@ -178,6 +178,23 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
     }
 
     /**
+     * Retire un joueur de la liste des joueurs actifs pour la question en cours
+     * et le marque comme ayant "passé" la question
+     */
+    function removePlayerFromActiveQuestion(room: any, playerId: string) {
+      if ((room as any).activePlayersAtRoundStart) {
+        // Retirer le joueur de la liste des joueurs actifs
+        (room as any).activePlayersAtRoundStart = (room as any).activePlayersAtRoundStart.filter((id: string) => id !== playerId);
+        
+        // Si le joueur n'a pas encore répondu, l'ajouter à answersGiven pour qu'il soit considéré comme ayant "passé"
+        if (room.answersGiven && !room.answersGiven.includes(playerId)) {
+          room.answersGiven.push(playerId);
+          console.log(`[Server] Joueur ${playerId} retiré de la question active et marqué comme ayant passé`);
+        }
+      }
+    }
+
+    /**
      * Handler pour la réponse à une question
      * - Empêche les doubles réponses
      * - Si mauvaise réponse, demande le choix roulette
@@ -242,21 +259,30 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           (p.status === 'eliminated' && (p as any)._eliminatedThisRound)
         );
         
-        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => ({
-          id: p.id,
-          name: p.name,
-          photoUrl: p.photoUrl,
-          pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
-          pointsAfter: p.points,
-          correct: !!(p as any)._lastCorrect,
-          eliminated: p.status === 'eliminated',
-          rouletteResult: (p as any)['_rouletteResult'],
-          isTarget: p.isTarget,
-          targetRound: (p as any)._targetRound,
-          stats: room.playerStats ? room.playerStats[p.id] : undefined,
-          shotTargetThisRound: !!(p as any)._shotTargetThisRound,
-          hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
-        }));
+        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => {
+          const result = {
+            id: p.id,
+            name: p.name,
+            photoUrl: p.photoUrl,
+            pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
+            pointsAfter: p.points,
+            correct: !!(p as any)._lastCorrect,
+            eliminated: p.status === 'eliminated',
+            rouletteResult: (p as any)['_rouletteResult'],
+            isTarget: p.isTarget,
+            targetRound: (p as any)._targetRound,
+            stats: room.playerStats ? room.playerStats[p.id] : undefined,
+            shotTargetThisRound: !!(p as any)._shotTargetThisRound,
+            hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
+          };
+          
+          // Log pour déboguer le message "Tu deviens la cible"
+          if ((p as any)['_rouletteResult'] === 'Tu deviens la cible !') {
+            console.log(`[DEBUG] Joueur ${p.name} (${p.id}) a le message "Tu deviens la cible !"`);
+          }
+          
+          return result;
+        });
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
         room.players.forEach((p: Player) => { 
@@ -496,21 +522,30 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           (p.status === 'eliminated' && (p as any)._eliminatedThisRound)
         );
         
-        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => ({
-          id: p.id,
-          name: p.name,
-          photoUrl: p.photoUrl,
-          pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
-          pointsAfter: p.points,
-          correct: !!(p as any)._lastCorrect,
-          eliminated: p.status === 'eliminated',
-          rouletteResult: (p as any)['_rouletteResult'],
-          isTarget: p.isTarget,
-          targetRound: (p as any)._targetRound,
-          stats: room.playerStats ? room.playerStats[p.id] : undefined,
-          shotTargetThisRound: !!(p as any)._shotTargetThisRound,
-          hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
-        }));
+        const results: PlayerRoundResult[] = playersToInclude.map((p: Player) => {
+          const result = {
+            id: p.id,
+            name: p.name,
+            photoUrl: p.photoUrl,
+            pointsBefore: typeof (p as any)['_pointsBefore'] === 'number' ? (p as any)['_pointsBefore'] : p.points, // fallback
+            pointsAfter: p.points,
+            correct: !!(p as any)._lastCorrect,
+            eliminated: p.status === 'eliminated',
+            rouletteResult: (p as any)['_rouletteResult'],
+            isTarget: p.isTarget,
+            targetRound: (p as any)._targetRound,
+            stats: room.playerStats ? room.playerStats[p.id] : undefined,
+            shotTargetThisRound: !!(p as any)._shotTargetThisRound,
+            hasShield: !!(p as any)._lastCorrect && p.isTarget, // Bouclier si cible ET a bien répondu
+          };
+          
+          // Log pour déboguer le message "Tu deviens la cible"
+          if ((p as any)['_rouletteResult'] === 'Tu deviens la cible !') {
+            console.log(`[DEBUG] Joueur ${p.name} (${p.id}) a le message "Tu deviens la cible !"`);
+          }
+          
+          return result;
+        });
         io.to(roomId).emit('round_results', { results });
         // Nettoyage des champs temporaires
         room.players.forEach((p: Player) => { 
@@ -597,6 +632,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const room = roomService.getRoom(roomId);
       if (!room) return;
       
+      const player = room.players.find((p: Player) => p.id === socket.id);
+      if (!player) return;
+      
       const remainingPlayers = room.players.filter((p: Player) => p.id !== socket.id);
       
       // Si le joueur qui part est le MJ
@@ -610,7 +648,22 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           const newMaster = remainingPlayers[0];
           if (newMaster) {
             roomService.transferMasterRole(roomId, newMaster.id);
-            roomService.removePlayerFromRoom(roomId, socket.id);
+            
+            // Si la partie a commencé, marquer le joueur comme éliminé au lieu de le retirer
+            if (room.started) {
+              // Retirer le joueur de la question active s'il y en a une en cours
+              removePlayerFromActiveQuestion(room, socket.id);
+              
+              player.status = 'eliminated';
+              player.points = 0; // Élimination par abandon
+              // Marquer que ce joueur a été éliminé ce round
+              (player as any)._eliminatedThisRound = true;
+              console.log(`[Server] Joueur ${player.name} (${player.id}) éliminé pour avoir quitté la room`);
+            } else {
+              // Partie pas encore commencée, retirer normalement
+              roomService.removePlayerFromRoom(roomId, socket.id);
+            }
+            
             // Notifier tous les joueurs du changement de MJ
             io.to(roomId).emit('master_changed', { 
               newMasterId: newMaster.id, 
@@ -626,7 +679,21 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         }
       } else {
         // Un joueur normal part
-        roomService.removePlayerFromRoom(roomId, socket.id);
+        if (room.started) {
+          // Retirer le joueur de la question active s'il y en a une en cours
+          removePlayerFromActiveQuestion(room, socket.id);
+          
+          // Si la partie a commencé, marquer le joueur comme éliminé au lieu de le retirer
+          player.status = 'eliminated';
+          player.points = 0; // Élimination par abandon
+          // Marquer que ce joueur a été éliminé ce round
+          (player as any)._eliminatedThisRound = true;
+          console.log(`[Server] Joueur ${player.name} (${player.id}) éliminé pour avoir quitté la room`);
+        } else {
+          // Partie pas encore commencée, retirer normalement
+          roomService.removePlayerFromRoom(roomId, socket.id);
+        }
+        
         io.to(roomId).emit('players_update', {
           players: room.players,
           masterId: room.masterId,
@@ -645,6 +712,9 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       // Parcours toutes les rooms pour voir si le MJ ou un joueur se déconnecte
       const openRooms = roomService.listOpenRooms();
       for (const room of openRooms) {
+        const player = room.players.find((p: Player) => p.id === socket.id);
+        if (!player) continue;
+        
         if (room.masterId === socket.id) {
           // Le MJ se déconnecte
           const remainingPlayers = room.players.filter((p: Player) => p.id !== socket.id);
@@ -657,7 +727,22 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
             const newMaster = remainingPlayers[0];
             if (newMaster) {
               roomService.transferMasterRole(room.id, newMaster.id);
-              roomService.removePlayerFromRoom(room.id, socket.id);
+              
+              // Si la partie a commencé, marquer le joueur comme éliminé au lieu de le retirer
+              if (room.started) {
+                // Retirer le joueur de la question active s'il y en a une en cours
+                removePlayerFromActiveQuestion(room, socket.id);
+                
+                player.status = 'eliminated';
+                player.points = 0; // Élimination par abandon
+                // Marquer que ce joueur a été éliminé ce round
+                (player as any)._eliminatedThisRound = true;
+                console.log(`[Server] MJ ${player.name} (${player.id}) éliminé pour déconnexion`);
+              } else {
+                // Partie pas encore commencée, retirer normalement
+                roomService.removePlayerFromRoom(room.id, socket.id);
+              }
+              
               // Notifier tous les joueurs du changement de MJ
               io.to(room.id).emit('master_changed', { 
                 newMasterId: newMaster.id, 
@@ -674,7 +759,21 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           }
         } else if (room.players.some((p: Player) => p.id === socket.id)) {
           // Un joueur normal se déconnecte
-          roomService.removePlayerFromRoom(room.id, socket.id);
+          if (room.started) {
+            // Retirer le joueur de la question active s'il y en a une en cours
+            removePlayerFromActiveQuestion(room, socket.id);
+            
+            // Si la partie a commencé, marquer le joueur comme éliminé au lieu de le retirer
+            player.status = 'eliminated';
+            player.points = 0; // Élimination par abandon
+            // Marquer que ce joueur a été éliminé ce round
+            (player as any)._eliminatedThisRound = true;
+            console.log(`[Server] Joueur ${player.name} (${player.id}) éliminé pour déconnexion`);
+          } else {
+            // Partie pas encore commencée, retirer normalement
+            roomService.removePlayerFromRoom(room.id, socket.id);
+          }
+          
           // Mettre à jour les autres joueurs
           io.to(room.id).emit('players_update', {
             players: room.players,

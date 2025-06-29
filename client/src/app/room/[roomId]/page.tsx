@@ -148,10 +148,16 @@ export default function RoomPage() {
       setTimeout(() => router.push('/'), 3000);
     };
     const handleRoundResults = (data: { results: PlayerRoundResult[] }) => {
-      setPhase('results');
+      console.log('[Client] Round results received:', data.results);
+      // Log pour déboguer le message "Tu deviens la cible"
+      data.results.forEach(result => {
+        if (result.rouletteResult === 'Tu deviens la cible !') {
+          console.log(`[DEBUG Client] Joueur ${result.name} (${result.id}) a le message "Tu deviens la cible !"`);
+        }
+      });
       setRoundResults(data.results);
+      setPhase('results');
       setCurrentResultIndex(-1);
-      setQuestionSkipped(null);
     };
     const handleQuestionSkipped = (data: { index: number; total: number; message: string }) => {
       console.log('[RoomPage] Question skipped for eliminated player', data);
@@ -228,7 +234,8 @@ export default function RoomPage() {
     if (phase === 'results' && roundResults.length > 0 && currentResultIndex >= 0) {
       // Si le joueur révélé à ce tour devient cible, on mémorise son ID
       const revealed = roundResults[currentResultIndex];
-      if (revealed && revealed.isTarget) {
+      if (revealed && revealed.rouletteResult === 'Tu deviens la cible !') {
+        console.log(`[DEBUG Animation] Joueur ${revealed.name} devient cible, mémorisation de l'ID: ${revealed.id}`);
         setCurrentTargetId(revealed.id);
         setTargetRound(currentRound);
       }
@@ -528,11 +535,20 @@ export default function RoomPage() {
                           <span>{result.name[0]?.toUpperCase() || '?'}</span>
                         </div>
                       )}
-                      {(result.isTarget || (currentTargetId && result.id === currentTargetId)) && (
-                        <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
-                          <FaCrosshairs />
-                        </span>
-                      )}
+                      {(() => {
+                        // Afficher l'icône de cible si :
+                        // 1. Le joueur est révélé comme cible (isTarget + déjà révélé)
+                        // 2. OU le joueur est mémorisé comme cible (currentTargetId)
+                        const shouldShowTargetIcon = 
+                          (result.isTarget && (currentResultIndex === -1 || animationIndex <= currentResultIndex)) ||
+                          (currentTargetId && result.id === currentTargetId);
+                        
+                        return shouldShowTargetIcon ? (
+                          <span className="absolute top-1 left-1 text-red-600 text-2xl drop-shadow-lg">
+                            <FaCrosshairs />
+                          </span>
+                        ) : null;
+                      })()}
                       {result.hasShield && (
                         <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
                           🛡️
@@ -543,13 +559,29 @@ export default function RoomPage() {
                     {currentResultIndex !== -1 && animationIndex <= currentResultIndex ? (
                       <>
                         <span className={`text-base mt-1 ${result.correct ? 'text-green-600' : (!result.correct && result.pointsAfter < result.pointsBefore) ? 'text-red-500' : 'text-gray-700'}`}>
-                          {result.correct
-                            ? 'Bonne réponse'
-                            : result.isTarget
-                              ? 'Cible !'
-                              : (result.pointsAfter < result.pointsBefore)
-                                ? 'Mauvaise réponse'
-                                : result.rouletteResult || 'Roulette : rien ne se passe'}
+                          {(() => {
+                            let message = '';
+                            if (result.eliminated && result.pointsAfter === 0) {
+                              message = 'A quitté la partie';
+                            } else if (result.correct) {
+                              message = 'Bonne réponse';
+                            } else if (result.rouletteResult) {
+                              message = result.rouletteResult;
+                            } else if (result.isTarget) {
+                              message = 'Cible !';
+                            } else if (result.pointsAfter < result.pointsBefore) {
+                              message = 'Mauvaise réponse';
+                            } else {
+                              message = 'Roulette : rien ne se passe';
+                            }
+                            
+                            // Log pour déboguer l'affichage
+                            if (result.rouletteResult === 'Tu deviens la cible !') {
+                              console.log(`[DEBUG Affichage] Joueur ${result.name} (${result.id}) affiche: "${message}"`);
+                            }
+                            
+                            return message;
+                          })()}
                         </span>
                         <span className={`text-base ${result.eliminated ? 'text-gray-400' : 'text-neutral-600'}`}>Points : {result.pointsAfter}</span>
                         {result.hasShield && (
