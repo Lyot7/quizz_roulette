@@ -114,6 +114,14 @@ export default function RoomPage() {
     
     const handleUpdate = (data: any) => {
       setRoom(data);
+      // Log pour déboguer les boucliers
+      if (data && data.players) {
+        data.players.forEach((p: any) => {
+          if (p.isTarget) {
+            console.log(`[DEBUG Client Update] Player ${p.name} (${p.id}): isTarget=${p.isTarget}, hasShield=${p.hasShield}, points=${p.points}`);
+          }
+        });
+      }
       // Si le joueur courant est bien dans la room, on considère qu'il a rejoint
       if (data && data.players && socket.id && data.players.some((p: any) => p.id === socket.id)) {
         setHasJoinedRoom(true);
@@ -792,6 +800,14 @@ export default function RoomPage() {
               // Affiche l'icône si le joueur est cible dans room.players OU si c'est une cible mémorisée
               // L'icône doit rester visible en permanence une fois que la cible a été révélée
               const isTarget = player.isTarget || allTargets.has(player.id);
+              // Vérifier si le joueur a un bouclier (depuis room.players)
+              const hasShield = !!(player as any).hasShield;
+              
+              // Log pour déboguer l'affichage des boucliers
+              if (isTarget) {
+                console.log(`[DEBUG Client Display] Player ${player.name} (${player.id}): isTarget=${isTarget}, hasShield=${hasShield}, player.hasShield=${(player as any).hasShield}`);
+              }
+              
               return (
                 <div key={player.id} className="flex flex-col items-center bg-white rounded-lg shadow p-4 relative">
                   <div className="relative">
@@ -807,9 +823,17 @@ export default function RoomPage() {
                         <FaCrosshairs />
                       </span>
                     )}
+                    {hasShield && (
+                      <span className="absolute top-1 right-1 text-blue-600 text-xl drop-shadow-lg">
+                        🛡️
+                      </span>
+                    )}
                   </div>
                   <span className="font-semibold text-neutral-800 text-lg text-center truncate w-full">{player.name}</span>
                   <span data-testid="player-score" className="text-neutral-600 text-base mt-1">{player.points} point{player.points > 1 ? 's' : ''}</span>
+                  {hasShield && (
+                    <span className="text-blue-600 text-sm font-semibold">🛡️ Bouclier actif</span>
+                  )}
                 </div>
               );
             })}
