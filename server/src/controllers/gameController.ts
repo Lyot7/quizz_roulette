@@ -216,11 +216,34 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       const player = room.players.find((p: Player) => p.id === socket.id);
       if (!player || player.status !== 'active') return;
       if (!room.answersGiven) room.answersGiven = [];
-      // Empêche plusieurs réponses à la même question
+      
+      // MESURE ANTI-TRICHE 1: Rate limiting - empêche les réponses trop rapides (< 1 seconde)
+      const now = Date.now();
+      if (!(room as any).lastAnswerTime) (room as any).lastAnswerTime = {};
+      if (!(room as any).lastAnswerTime[player.id]) (room as any).lastAnswerTime[player.id] = 0;
+      
+      const timeSinceLastAnswer = now - (room as any).lastAnswerTime[player.id];
+      if (timeSinceLastAnswer < 1000) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) answered too quickly: ${timeSinceLastAnswer}ms`);
+        callback({ correct: false, points: player.points, error: 'Réponse trop rapide. Attendez un peu.' });
+        return;
+      }
+      (room as any).lastAnswerTime[player.id] = now;
+      
+      // MESURE ANTI-TRICHE 2: Validation des réponses - empêche les réponses invalides
+      if (!Array.isArray(answerIndexes)) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) sent invalid answer format`);
+        callback({ correct: false, points: player.points, error: 'Format de réponse invalide.' });
+        return;
+      }
+      
+      // MESURE ANTI-TRICHE 3: Empêche plusieurs réponses à la même question
       if (room.answersGiven.includes(player.id)) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) tried to answer twice`);
         callback({ correct: false, points: player.points, error: 'Déjà répondu à cette question.' });
         return;
       }
+      
       const questions = (room as any).questions as Question[];
       const currentIndex = room.currentQuestionIndex || 0;
       if (!questions || currentIndex >= questions.length) {
@@ -232,13 +255,30 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         callback({ correct: false, points: player.points, error: 'Question non trouvée.' });
         return;
       }
+      
+      // MESURE ANTI-TRICHE 4: Validation des indices de réponse
+      const answerIndexesAsNumbers = answerIndexes.map(idx => parseInt(idx.toString(), 10));
+      const maxValidIndex = currentQuestion.answers.length - 1;
+      
+      if (answerIndexesAsNumbers.some(idx => isNaN(idx) || idx < 0 || idx > maxValidIndex)) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) sent invalid answer indices:`, answerIndexesAsNumbers);
+        callback({ correct: false, points: player.points, error: 'Indices de réponse invalides.' });
+        return;
+      }
+      
+      // MESURE ANTI-TRICHE 5: Détection de réponses suspectes (toutes les réponses cochées)
+      if (answerIndexesAsNumbers.length === currentQuestion.answers.length) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) selected all answers - suspicious behavior`);
+        // On ne bloque pas mais on log pour surveillance
+      }
+      
       // Vérifie la réponse
       const correctIndexes = currentQuestion.answers.map((a, i) => a.correct ? i : -1).filter(i => i !== -1);
-      const answerIndexesAsNumbers = answerIndexes.map(idx => parseInt(idx.toString(), 10));
       const isCorrect = correctIndexes.length === answerIndexesAsNumbers.length && correctIndexes.every(idx => answerIndexesAsNumbers.includes(idx));
       const pointsBefore = player.points;
       if (typeof (player as any)['_pointsBefore'] !== 'number') (player as any)['_pointsBefore'] = player.points;
       (player as any)._lastCorrect = isCorrect;
+      
       // Si le joueur est une cible et qu'il a bien répondu, il obtient un bouclier
       if (player.isTarget && isCorrect) {
         (player as any)._hasShield = true;
@@ -249,6 +289,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         (player as any)._hasShield = false;
         console.log(`[Shield] Target ${player.name} (${player.id}) loses shield for incorrect answer`);
       }
+      
       // MAJ stats : bonne/mauvaise réponse
       if (room.playerStats && room.playerStats[player.id]) {
         if (isCorrect) {
@@ -258,6 +299,7 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           room.playerStats[player.id]!.totalAnswers++;
         }
       }
+      
       if (isCorrect) {
         player.points += 1;
       } else {
@@ -265,10 +307,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
         callback({ correct: false, points: player.points, rouletteChoiceNeeded: true });
         return;
       }
+      
       // Ajoute l'ID du joueur à answersGiven
       room.answersGiven.push(player.id);
+      
       // Vérifie élimination (ne plus envoyer game_over ici)
       checkElimination(player, room, io, roomId, callback, isCorrect, undefined, true);
+      
       // Si tous les joueurs actifs ont répondu, ENVOIE LES RESULTATS DE ROUND
       // NE PAS recalculer activePlayersAtRoundStart ici, utiliser celui initialisé au début de la question
       room.answersGiven = room.answersGiven || [];
@@ -390,6 +435,27 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
       if (!room) return;
       const player = room.players.find((p: Player) => p.id === socket.id);
       if (!player || player.status !== 'active') return;
+      
+      // MESURE ANTI-TRICHE 1: Rate limiting pour les choix roulette
+      const now = Date.now();
+      if (!(room as any).lastRouletteTime) (room as any).lastRouletteTime = {};
+      if (!(room as any).lastRouletteTime[player.id]) (room as any).lastRouletteTime[player.id] = 0;
+      
+      const timeSinceLastRoulette = now - (room as any).lastRouletteTime[player.id];
+      if (timeSinceLastRoulette < 500) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) made roulette choice too quickly: ${timeSinceLastRoulette}ms`);
+        if (callback) callback({ points: player.points, error: 'Choix trop rapide. Attendez un peu.' });
+        return;
+      }
+      (room as any).lastRouletteTime[player.id] = now;
+      
+      // MESURE ANTI-TRICHE 2: Validation du choix
+      if (!['lose1', 'roulette', 'shoot'].includes(choice)) {
+        console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) sent invalid roulette choice:`, choice);
+        if (callback) callback({ points: player.points, error: 'Choix invalide.' });
+        return;
+      }
+      
       if (!room.answersGiven || room.answersGiven.includes(player.id)) {
         if (callback) callback({ points: player.points, error: 'Déjà répondu ou non concerné.' });
         return;
@@ -485,6 +551,13 @@ export function registerGameHandlers(io: Server, roomService: RoomService) {
           id: room.id,
         });
       } else if (choice === 'shoot') {
+        // MESURE ANTI-TRICHE 3: Validation du tir sur cible
+        if (!targetId || typeof targetId !== 'string') {
+          console.log(`[ANTI-CHEAT] Player ${player.name} (${player.id}) sent invalid target ID for shooting`);
+          if (callback) callback({ points: player.points, error: 'ID de cible invalide.' });
+          return;
+        }
+        
         // Gestion du tir sur la cible
         console.log(`[Target] Player ${player.name} (${player.id}) attempting to shoot target`);
         

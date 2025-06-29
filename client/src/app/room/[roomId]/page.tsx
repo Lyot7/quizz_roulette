@@ -9,6 +9,87 @@ import { Button } from '@/components/Button';
 import { NotificationPermission } from '@/components/NotificationPermission';
 import { FaCrosshairs } from 'react-icons/fa';
 
+// MESURES ANTI-TRICHE CÔTÉ CLIENT
+const antiCheatMeasures = {
+  // Désactiver les outils de développement
+  disableDevTools: () => {
+    if (typeof window !== 'undefined') {
+      // Désactiver F12, Ctrl+Shift+I, Ctrl+U, Clic droit
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'F12' || 
+            (e.ctrlKey && e.shiftKey && e.key === 'I') ||
+            (e.ctrlKey && e.key === 'u')) {
+          e.preventDefault();
+          return false;
+        }
+      });
+      
+      // Désactiver le clic droit
+      document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        return false;
+      });
+      
+      // Désactiver la sélection de texte
+      document.addEventListener('selectstart', (e) => {
+        e.preventDefault();
+        return false;
+      });
+      
+      // Désactiver le copier-coller
+      document.addEventListener('copy', (e) => {
+        e.preventDefault();
+        return false;
+      });
+    }
+  },
+  
+  // Empêcher l'inspection des questions
+  preventQuestionInspection: () => {
+    if (typeof window !== 'undefined') {
+      // Masquer les questions dans la console
+      const originalLog = console.log;
+      const originalWarn = console.warn;
+      const originalError = console.error;
+      
+      console.log = (...args) => {
+        const message = args.join(' ');
+        if (message.includes('question') || message.includes('Question')) {
+          return; // Ne pas afficher les logs contenant "question"
+        }
+        originalLog.apply(console, args);
+      };
+      
+      console.warn = (...args) => {
+        const message = args.join(' ');
+        if (message.includes('question') || message.includes('Question')) {
+          return;
+        }
+        originalWarn.apply(console, args);
+      };
+      
+      console.error = (...args) => {
+        const message = args.join(' ');
+        if (message.includes('question') || message.includes('Question')) {
+          return;
+        }
+        originalError.apply(console, args);
+      };
+    }
+  },
+  
+  // Validation du temps de réponse
+  validateResponseTime: (startTime: number) => {
+    const responseTime = Date.now() - startTime;
+    // Si la réponse est trop rapide (< 500ms), c'est suspect
+    if (responseTime < 500) {
+      console.warn('[ANTI-CHEAT] Response time too fast:', responseTime + 'ms');
+      return false;
+    }
+    return true;
+  }
+};
+
 // Fonction utilitaire pour générer un CSV à partir d'un tableau d'objets
 function exportStatsToCSV(data: any[], filename = 'stats.csv') {
   if (!data || !data.length) return;
@@ -83,6 +164,13 @@ export default function RoomPage() {
   const hasNotifiedGameStartRef = useRef(false);
   const [allTargets, setAllTargets] = useState<Map<string, {id: string, name: string, targetRound: number}>>(new Map());
   const [targetsRevealedInCurrentAnimation, setTargetsRevealedInCurrentAnimation] = useState<Set<string>>(new Set());
+  const questionStartTimeRef = useRef<number>(0);
+
+  // Initialiser les mesures anti-triche au montage du composant
+  useEffect(() => {
+    antiCheatMeasures.disableDevTools();
+    antiCheatMeasures.preventQuestionInspection();
+  }, []);
 
   // Masquer automatiquement la notification de changement de MJ après 5 secondes
   useEffect(() => {
@@ -98,6 +186,8 @@ export default function RoomPage() {
   useEffect(() => {
     if (currentQuestion) {
       setCurrentRound(currentQuestion.index);
+      // Enregistrer le temps de début de question pour validation anti-triche
+      questionStartTimeRef.current = Date.now();
     }
   }, [currentQuestion]);
 
@@ -143,7 +233,6 @@ export default function RoomPage() {
     };
     
     const handleQuestion = (data: { question: Question; index: number; total: number }) => {
-      console.log('[RoomPage] Received question', data);
       setCurrentQuestion(data);
       setAnswered(false);
       setLastResult(null);
@@ -393,7 +482,7 @@ export default function RoomPage() {
   const isMJ = myId && room.masterId === myId;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 px-4 select-none">
       <main className="w-full max-w-xl flex flex-col items-center gap-8">
         <h1 className="text-3xl font-bold text-neutral-900 text-center">Salle {room.id.toUpperCase()}</h1>
         
@@ -465,6 +554,13 @@ export default function RoomPage() {
                 total={currentQuestion.total}
                 onSubmit={selected => {
                   if (!socket || !socket.emit) return;
+                  
+                  // MESURE ANTI-TRICHE: Validation du temps de réponse
+                  if (!antiCheatMeasures.validateResponseTime(questionStartTimeRef.current)) {
+                    console.warn('[ANTI-CHEAT] Response time validation failed');
+                    // On continue quand même mais on log pour surveillance
+                  }
+                  
                   setAnswered(true);
                   if (timerRef.current) clearInterval(timerRef.current);
                   socket.emit('answer_question', room.id, selected.map(String), (result: { correct: boolean; points: number; error?: string }) => {
