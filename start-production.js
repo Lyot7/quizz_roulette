@@ -13,10 +13,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Log startup information
-console.log('🚀 Starting Roulette Russe Quiz in PRODUCTION mode...');
-console.log(`📁 Working directory: ${process.cwd()}`);
-console.log(`🌍 Environment: ${process.env.NODE_ENV}`);
-console.log(`🔧 Node version: ${process.version}`);
+// Production mode startup logs removed for cleaner output
 
 // Check if required files exist
 const serverDistPath = path.join(__dirname, 'server', 'dist', 'server', 'src', 'index.js');
@@ -33,7 +30,7 @@ if (!fs.existsSync(clientPath)) {
   process.exit(1);
 }
 
-console.log('✅ All required files found');
+// Files validation completed
 
 // Start the server
 try {

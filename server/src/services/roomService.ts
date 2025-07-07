@@ -27,7 +27,6 @@ export class RoomService {
       internalId
     };
     this.rooms.set(room.id, room);
-    console.log(`[RoomService] Room créée: ${room.id} par ${masterId} (internalId=${internalId})`);
     return room;
   }
 
@@ -47,18 +46,15 @@ export class RoomService {
   addPlayerToRoom(roomId: string, player: Player): boolean {
     const room = this.getRoom(roomId);
     if (!room || room.started || room.players.length >= room.maxPlayers) {
-      console.log(`[RoomService] Impossible d'ajouter ${player.name} à la room ${roomId}: room=${!!room}, started=${room?.started}, players=${room?.players.length}, max=${room?.maxPlayers}`);
       return false;
     }
     room.players.push(player);
-    console.log(`[RoomService] ${player.name} ajouté à la room ${roomId}`);
     return true;
   }
 
   removePlayerFromRoom(roomId: string, playerId: string): boolean {
     const room = this.getRoom(roomId);
     if (!room) {
-      console.log(`[RoomService] Room ${roomId} non trouvée pour supprimer ${playerId}`);
       return false;
     }
     
@@ -66,12 +62,9 @@ export class RoomService {
     const playerName = player?.name || playerId;
     
     room.players = room.players.filter((p: Player) => p.id !== playerId);
-    console.log(`[RoomService] ${playerName} supprimé de la room ${roomId}, reste ${room.players.length} joueurs`);
     
     if (room.players.length === 0) {
-      console.log(`[RoomService] Room ${roomId} vide, suppression immédiate`);
       this.rooms.delete(roomId);
-      console.log(`[RoomService] Room ${roomId} supprimée définitivement`);
       return true;
     }
     
@@ -79,7 +72,6 @@ export class RoomService {
       const newMaster = room.players[0];
       if (newMaster) {
         room.masterId = newMaster.id;
-        console.log(`[RoomService] MJ transmis de ${playerName} à ${newMaster.name} dans la room ${roomId}`);
       }
     }
     
@@ -101,7 +93,6 @@ export class RoomService {
     
     const oldMasterId = room.masterId;
     room.masterId = newMasterId;
-    console.log(`[RoomService] MJ transmis de ${oldMasterId} à ${newMaster.name} dans la room ${roomId}`);
     
     return true;
   }
@@ -113,7 +104,6 @@ export class RoomService {
   forceCleanRoom(roomId: string): boolean {
     if (this.rooms.has(roomId)) {
       this.rooms.delete(roomId);
-      console.log(`[RoomService] Room ${roomId} forcée au nettoyage`);
       return true;
     }
     return false;

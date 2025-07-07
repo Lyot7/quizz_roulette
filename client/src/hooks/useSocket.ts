@@ -1,4 +1,3 @@
-import { useContext } from 'react';
 import { useSocketContext } from '../context/SocketContext';
 
 export function useSocket() {
@@ -6,6 +5,8 @@ export function useSocket() {
   
   return {
     socket: context.socket,
-    connected: context.socket?.connected || false
+    connected: context.connected,
+    connecting: context.connecting,
+    error: context.error
   };
 } 

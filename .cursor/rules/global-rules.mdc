@@ -14,7 +14,7 @@ alwaysApply: true
 ## Déploiement et production
 - **Hébergement** : Projet d'école hébergé par le formateur avec Coolify
 - **URL de production** : https://roulette-next.xyz-agency.com/
-- **Accès limité** : Pas d'accès aux logs d'erreurs en production
+- **Accès limité** : Pas d'accès aux logs d'erreurs du serveur en production
 - **Vigilance requise** : Redoubler d'attention sur les builds et configurations
 - **Bonnes pratiques de déploiement** :
   - Tester localement avant chaque déploiement
@@ -37,11 +37,11 @@ alwaysApply: true
   - Nettoyage des ressources et mise à jour des états
   - Notification en temps réel aux autres joueurs
 
-## Règles du jeu (rappel)
+## Règles du jeu
 - Chaque joueur commence à 7 points
 - À chaque question :
   - Bonne réponse : +1 point
-  - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible), si le joueur est déjà une cible, le choix est fair entre les 3 autres solutions 
+  - Mauvaise réponse : choix entre perdre 1 point OU jouer à la roulette russe (aléatoire : rien, -2, -8, ou devenir la cible), si le joueur est déjà une cible, le choix est fait entre les 3 autres solutions 
 - La cible peut être visée par un joueur ayant mal répondu à une question, au même titre qu'un choix perdre un point ou jouer à la roulette, 
     - le joueur devenu cible ne peut se faire tirer dessus uniquement les tours suivants sa révélation (pas le tour ou elle est devenue cible)
     - La cible perd 1 point si elle a été visée et le joueur qui l'a visée ne perd rien
@@ -50,22 +50,6 @@ alwaysApply: true
     - Lorsqu'un joueur répond mal à une question, si la cible a été révélée il a la possibilité de lui tirer dessus pour ne pas perdre de points et en faire perdre 1 à la cible (si celle-ci a mal répondue)
     - Le bouton pour tirer sur la cible doit s'afficher côté client uniquement lorsque le serveur l'autorise à tirer (mêmes conditions donc à partir du moment ou elle a été révélée)
     - L'affichage de l'icône de cible est permanent sur un joueur à partir du moment ou elle a été révélée (pas avant le reveal personne par personne, il doit être affiché en même temps que le résultat de la roulette qui l'a défini comme cible par exemple, pour les rounds suivant l'icôe est affichée h24 sur le joueur)
-
-## Fonctionnalité de tir sur les cibles - IMPLÉMENTATION ACTUELLE
-- **Tous les joueurs peuvent tirer sur une cible** : Dès le round suivant la révélation de la cible, tous les joueurs (sauf la cible elle-même) peuvent choisir de tirer sur la cible au lieu de perdre 1 point ou jouer à la roulette russe
-- **Protection au round de création** : Une cible ne peut pas être visée au round où elle est devenue cible (protection d'un round)
-- **Bouclier de la cible** : Si la cible a bien répondu à la question du round, elle obtient un bouclier qui la protège des tirs pendant ce round
-- **Gestion des états** :
-  - Le serveur transmet le `targetRound` (round où la cible a été créée) dans toutes les mises à jour des joueurs
-  - Le client mémorise les cibles révélées et leur round de création
-  - Le bouton "Tirer sur la cible" s'affiche uniquement quand les conditions sont remplies
-- **Logique côté serveur** : Vérification stricte des conditions avant d'autoriser le tir
-- **Logique côté client** : Mise à jour des cibles disponibles et affichage conditionnel du bouton de tir
-
-## Tests
-- **Aucun test automatisé** : Le jeu étant trop aléatoire, aucun test automatisé n'est nécessaire
-- **Tests manuels uniquement** : Tester manuellement les fonctionnalités en ouvrant plusieurs onglets du navigateur
-- **Pas de Playwright ni de Jest** : Supprimer tous les tests automatisés du projet
 
 ## Bonnes pratiques & architecture
 - **Aucune duplication de logique** : toute logique doit être centralisée dans des modules/fichiers dédiés (ex : gestion des points, gestion des rooms, etc.)

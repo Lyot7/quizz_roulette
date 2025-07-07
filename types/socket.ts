@@ -58,7 +58,7 @@ export interface SocketData {
 
 // Types pour le hook useSocket
 export interface UseSocketReturn {
-  socket: any; // TODO: Typer correctement avec Socket.io
+  socket: import('socket.io-client').Socket<ServerToClientEvents, ClientToServerEvents> | null;
   connected: boolean;
   error: Error | null;
   reconnecting: boolean;

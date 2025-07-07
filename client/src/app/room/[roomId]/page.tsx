@@ -48,11 +48,9 @@ const antiCheatMeasures = {
   preventQuestionInspection: () => {
     if (typeof window !== 'undefined') {
       // Masquer les questions dans la console
-      const originalLog = console.log;
       const originalWarn = console.warn;
       const originalError = console.error;
       
-      console.log = (...args) => {
         const message = args.join(' ');
         if (message.includes('question') || message.includes('Question')) {
           return; // Ne pas afficher les logs contenant "question"
@@ -209,7 +207,6 @@ export default function RoomPage() {
       if (data && data.players) {
         data.players.forEach((p: any) => {
           if (p.isTarget) {
-            console.log(`[DEBUG Client Update] Player ${p.name} (${p.id}): isTarget=${p.isTarget}, hasShield=${p.hasShield}, points=${p.points}`);
           }
         });
       }
@@ -218,14 +215,12 @@ export default function RoomPage() {
         setHasJoinedRoom(true);
       } else {
         // Le joueur n'est pas dans la room, probablement un rechargement de page
-        console.log('[RoomPage] Joueur non trouvé dans la room, redirection vers l\'accueil');
         router.push('/');
         return;
       }
     };
     
     const handleMasterChanged = (data: { newMasterId: string; newMasterName: string }) => {
-      console.log('[RoomPage] MJ changé:', data);
       // Mettre à jour l'état local si nécessaire
       if (room) {
         setRoom(prev => prev ? { ...prev, masterId: data.newMasterId } : prev);
@@ -260,15 +255,12 @@ export default function RoomPage() {
       setTimeout(() => router.push('/'), 3000);
     };
     const handleRoundResults = (data: { results: PlayerRoundResult[] }) => {
-      console.log('[Client] Round results received:', data.results);
       // Log pour déboguer le message "Tu deviens la cible"
       data.results.forEach(result => {
         if (result.rouletteResult === 'Tu deviens la cible !') {
-          console.log(`[DEBUG Client] Joueur ${result.name} (${result.id}) a le message "Tu deviens la cible !"`);
         }
         // Log pour déboguer le bouclier
         if (result.isTarget) {
-          console.log(`[DEBUG Client Shield] Player ${result.name} (${result.id}): isTarget=${result.isTarget}, hasShield=${result.hasShield}, correct=${result.correct}`);
         }
       });
       setRoundResults(data.results);
@@ -276,7 +268,6 @@ export default function RoomPage() {
       setCurrentResultIndex(-1);
     };
     const handleQuestionSkipped = (data: { index: number; total: number; message: string }) => {
-      console.log('[RoomPage] Question skipped for eliminated player', data);
       setQuestionSkipped(data);
       setCurrentQuestion(null);
       setAnswered(false);
@@ -286,7 +277,6 @@ export default function RoomPage() {
       setRoom(prev => prev ? { ...prev, started: true } : prev);
     };
     const handlePointsDoubled = (data: { message: string; players: { id: string; name: string; points: number; status: string }[] }) => {
-      console.log('[RoomPage] Points doubled notification received:', data);
       setPointsDoubledNotification(data);
       
       // Masquer automatiquement la notification après 8 secondes
@@ -362,7 +352,6 @@ export default function RoomPage() {
       // Si le joueur révélé à ce tour devient cible, on mémorise son ID et son round
       const revealed = roundResults[currentResultIndex];
       if (revealed && revealed.rouletteResult === 'Tu deviens la cible !') {
-        console.log(`[DEBUG Animation] Joueur ${revealed.name} devient cible, mémorisation de l'ID: ${revealed.id}, round: ${revealed.targetRound}`);
         // Ajouter la nouvelle cible à la liste de toutes les cibles
         // Utiliser l'index de la question actuelle pour le targetRound
         const questionIndex = currentQuestion?.index || 0;
@@ -458,7 +447,6 @@ export default function RoomPage() {
       });
       
       setAvailableTargets(targets);
-      console.log(`[Target] Available targets updated:`, targets, `currentQuestionIndex=${currentQuestion.index}`);
     }
   }, [phase, room, allTargets, currentQuestion]);
 
@@ -552,7 +540,6 @@ export default function RoomPage() {
             <NotificationPermission 
               className="w-full"
               onPermissionGranted={() => {
-                console.log('Permission de notifications accordée');
               }}
             />
             
@@ -561,7 +548,6 @@ export default function RoomPage() {
                 data-testid="start-game-button"
                 className="px-6 py-3 rounded bg-green-600 text-white font-bold shadow hover:bg-green-700 transition"
                 onClick={() => {
-                  console.log('[MJ] Emitting start_game', room.id, socket);
                   socket && socket.emit && socket.emit('start_game', room.id);
                 }}
               >
@@ -658,7 +644,6 @@ export default function RoomPage() {
                                               (target.targetRound === undefined || 
                                                (typeof target.targetRound === 'number' && currentQuestion?.index >= target.targetRound + 1));
                               
-                              console.log(`[Target UI] Target ${target.name}: canShoot=${canShoot}, targetRound=${target.targetRound}, currentRound=${currentQuestion?.index}, isMe=${target.id === myId}, isActive=${isTargetActive}, isEliminated=${isTargetEliminated}, hasTargetRound=${typeof target.targetRound === 'number'}, allTargetsHas=${allTargets.has(target.id)}`);
                               
                               return canShoot;
                             })
@@ -668,11 +653,9 @@ export default function RoomPage() {
                                 data-testid="shoot-target-button"
                                 onClick={() => {
                                   if (!socket || !socket.emit) return;
-                                  console.log(`[Target UI] Shooting at target ${target.name}`);
                                   setHasShotTarget(true);
                                   setShotTargetName(target.name);
                                   socket.emit('roulette_choice', room.id, 'shoot', (res: any) => {
-                                    console.log(`[Target UI] Shot result:`, res);
                                     setRouletteResult(res.rouletteResult || 'Tu as tiré sur la cible.');
                                     setLastResult(r => r ? { ...r, points: res.points } : r);
                                   }, target.id);
@@ -792,7 +775,6 @@ export default function RoomPage() {
                         
                         // Log pour déboguer l'affichage du bouclier
                         if (result.isTarget) {
-                          console.log(`[DEBUG Shield Display] Player ${result.name} (${result.id}): isTarget=${result.isTarget}, hasShield=${result.hasShield}, isRevealed=${isRevealed}, shouldShowShieldIcon=${shouldShowShieldIcon}, animationIndex=${animationIndex}, currentResultIndex=${currentResultIndex}`);
                         }
                         
                         return shouldShowShieldIcon ? (
@@ -824,7 +806,6 @@ export default function RoomPage() {
                             
                             // Log pour déboguer l'affichage
                             if (result.rouletteResult === 'Tu deviens la cible !') {
-                              console.log(`[DEBUG Affichage] Joueur ${result.name} (${result.id}) affiche: "${message}"`);
                             }
                             
                             return message;
@@ -941,7 +922,6 @@ export default function RoomPage() {
               
               // Log pour déboguer l'affichage des boucliers
               if (isTarget) {
-                console.log(`[DEBUG Client Display] Player ${player.name} (${player.id}): isTarget=${isTarget}, hasShield=${hasShield}, player.hasShield=${(player as any).hasShield}`);
               }
               
               return (

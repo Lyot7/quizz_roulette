@@ -43,13 +43,13 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       setConnected(true);
       setConnecting(false);
       setError(null);
-      console.log('Socket connected successfully');
+
     };
 
     const handleDisconnect = (reason: string) => {
       setConnected(false);
       setConnecting(false);
-      console.log('Socket disconnected:', reason);
+
       
       // Afficher une erreur seulement si ce n'est pas une déconnexion volontaire
       if (reason !== 'io client disconnect') {
@@ -60,7 +60,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     const handleConnectError = (error: Error) => {
       setConnecting(false);
       setError(`Erreur de connexion: ${error.message}`);
-      console.error('Socket connection error:', error);
+
     };
 
     socket.on('connect', handleConnect);
