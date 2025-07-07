@@ -31,7 +31,9 @@
       "@/types": ["../../types/index.ts"],
       "@/utils/*": ["utils/*"],
       "@/context/*": ["context/*"],
-      "@/config/*": ["config/*"]
+      "@/config/*": ["config/*"],
+      "@/interfaces/*": ["interfaces/*"],
+      "@/services/*": ["services/*"]
     },
     "noEmit": true
   },

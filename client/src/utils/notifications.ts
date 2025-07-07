@@ -11,7 +11,9 @@ export interface NotificationData {
   data?: any;
 }
 
-class NotificationService {
+import type { INotificationService } from '@/interfaces/INotificationService';
+
+class NotificationService implements INotificationService {
   private permission: NotificationPermission = 'default';
 
   constructor() {
@@ -63,69 +65,81 @@ class NotificationService {
   }
 
   /**
-   * Envoie une notification immédiate
+   * Méthode générique pour envoyer une notification - Interface INotificationService
    */
-  async sendNotification(data: NotificationData): Promise<boolean> {
+  async sendNotification(title: string, body: string, tag?: string): Promise<boolean> {
     if (!this.isSupported() || !this.isPermissionGranted()) {
       return false;
     }
 
     try {
-      const notification = new Notification(data.title, {
-        body: data.body,
-        icon: data.icon || '/icons/favicon-for-public/web-app-manifest-192x192.png',
-        badge: data.badge || '/icons/favicon-for-public/web-app-manifest-192x192.png',
-        tag: data.tag,
-        data: data.data,
-        requireInteraction: false,
+      const notification = new Notification(title, {
+        body,
+        icon: '/icons/favicon-for-public/web-app-manifest-192x192.png',
+        badge: '/icons/favicon-for-public/web-app-manifest-192x192.png',
+        tag: tag || 'roulette-russe',
+        requireInteraction: true,
         silent: false,
+        data: {
+          timestamp: Date.now(),
+          tag
+        }
       });
 
-      // Auto-fermeture après 5 secondes
-      setTimeout(() => {
-        notification.close();
-      }, 5000);
+      // Auto-close après 5 secondes sauf si requireInteraction est true
+      if (!notification.requireInteraction) {
+        setTimeout(() => {
+          notification.close();
+        }, 5000);
+      }
 
       return true;
     } catch (error) {
-      console.error('Erreur lors de l\'envoi de la notification:', error);
       return false;
     }
+  }
+
+  /**
+   * Envoie une notification immédiate (legacy method)
+   */
+  async sendNotificationLegacy(data: NotificationData): Promise<boolean> {
+    return this.sendNotification(data.title, data.body, data.tag);
   }
 
   /**
    * Envoie une notification pour le début du jeu
    */
   async notifyGameStarted(): Promise<boolean> {
-    return this.sendNotification({
-      title: '🎮 Quiz Roulette Russe',
-      body: 'Le jeu commence ! Préparez-vous à répondre aux questions.',
-      tag: 'game-started',
-    });
+    return this.sendNotification(
+      '🎮 Quiz Roulette Russe',
+      'Le jeu commence ! Préparez-vous à répondre aux questions.',
+      'game-started'
+    );
   }
 
   /**
    * Envoie une notification d'élimination
    */
   async notifyElimination(): Promise<boolean> {
-    return this.sendNotification({
-      title: '💀 Éliminé !',
-      body: 'Vous avez été éliminé du jeu. Vous pouvez continuer à regarder la partie.',
-      tag: 'player-eliminated',
-    });
+    return this.sendNotification(
+      '💀 Éliminé !',
+      'Vous avez été éliminé du jeu. Vous pouvez continuer à regarder la partie.',
+      'player-eliminated'
+    );
   }
 
   /**
    * Envoie une notification personnalisée
    */
   async notifyCustom(title: string, body: string, tag?: string): Promise<boolean> {
-    return this.sendNotification({
-      title,
-      body,
-      tag,
-    });
+    return this.sendNotification(title, body, tag);
   }
 }
 
 // Instance singleton
-export const notificationService = new NotificationService(); 
+export const notificationService = new NotificationService();
+
+// Export global pour utilisation dans les hooks
+if (typeof window !== 'undefined') {
+  (window as any).notificationService = notificationService;
+} 

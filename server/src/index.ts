@@ -5,7 +5,7 @@ import next from 'next';
 import path from 'path';
 import cors from 'cors';
 import { RoomService } from './services/roomService';
-import { registerGameHandlers } from './controllers/gameController';
+import { registerGameHandlers } from './controllers';
 
 // Configuration
 const dev = process.env.NODE_ENV !== 'production';
