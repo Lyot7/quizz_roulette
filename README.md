@@ -10,7 +10,7 @@ roulette_groupe_3_next/
 ├── client/                 # Application Next.js (Frontend)
 │   ├── src/
 │   │   ├── app/           # Pages App Router
-│   │   ├── components/    # Composants React
+│   │   ├── components/    # Composants React réutilisables
 │   │   ├── hooks/         # Hooks personnalisés
 │   │   ├── context/       # Contextes React
 │   │   ├── config/        # Configuration
@@ -33,6 +33,15 @@ roulette_groupe_3_next/
 - **Communication**: WebSocket temps réel
 - **Déploiement**: Coolify (Node.js)
 - **Monorepo**: npm workspaces
+
+### Architecture Propre
+- ✅ **Composants réutilisables** : PlayerForm, RoomList, Toast
+- ✅ **Hooks personnalisés** : usePlayerForm, useAvailableRooms, useSocket
+- ✅ **Services centralisés** : antiCheatService, notificationService
+- ✅ **Types partagés** : Centralisés dans `/types`
+- ✅ **Pas de duplication** : Code factorié et réutilisable
+- ✅ **Imports aliasés** : @/components, @/hooks, @/types
+- ✅ **Code production-ready** : Console.log supprimés, gestion d'erreurs
 
 ## 🚀 Démarrage Rapide
 
@@ -126,6 +135,7 @@ https://roulette-next.xyz-agency.com
 - Mécaniques de cible
 - WebSocket pour synchronisation
 - Interface responsive
+- Architecture propre et modulaire
 
 ### 🚀 Futures (Bonus)
 - Notifications push
@@ -137,3 +147,13 @@ https://roulette-next.xyz-agency.com
 ## 🤝 Contribution
 
 Ce projet suit une architecture monorepo avec séparation stricte des responsabilités. Consultez les règles dans `.cursorrules` pour les bonnes pratiques de développement.
+
+## ✨ Bonnes Pratiques Appliquées
+
+- **Code DRY** : Aucune duplication de logique
+- **Composants réutilisables** : PlayerForm, RoomList, etc.
+- **Hooks personnalisés** : Logique métier externalisée
+- **Services centralisés** : Anti-triche, notifications
+- **Types partagés** : TypeScript strict avec types centralisés
+- **Architecture modulaire** : Séparation claire des responsabilités
+- **Code production-ready** : Console.log supprimés, gestion d'erreurs robuste

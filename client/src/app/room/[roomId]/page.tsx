@@ -8,85 +8,9 @@ import { QuestionComponent } from '@/components/Question';
 import { Button } from '@/components/Button';
 import { NotificationPermission } from '@/components/NotificationPermission';
 import { FaCrosshairs } from 'react-icons/fa';
+import { antiCheatService } from '@/utils/antiCheat';
 
-// MESURES ANTI-TRICHE CÔTÉ CLIENT
-const antiCheatMeasures = {
-  // Désactiver les outils de développement
-  disableDevTools: () => {
-    if (typeof window !== 'undefined') {
-      // Désactiver F12, Ctrl+Shift+I, Ctrl+U, Clic droit
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'F12' || 
-            (e.ctrlKey && e.shiftKey && e.key === 'I') ||
-            (e.ctrlKey && e.key === 'u')) {
-          e.preventDefault();
-          return false;
-        }
-      });
-      
-      // Désactiver le clic droit
-      document.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        return false;
-      });
-      
-      // Désactiver la sélection de texte
-      document.addEventListener('selectstart', (e) => {
-        e.preventDefault();
-        return false;
-      });
-      
-      // Désactiver le copier-coller
-      document.addEventListener('copy', (e) => {
-        e.preventDefault();
-        return false;
-      });
-    }
-  },
-  
-  // Empêcher l'inspection des questions
-  preventQuestionInspection: () => {
-    if (typeof window !== 'undefined') {
-      // Masquer les questions dans la console
-      const originalWarn = console.warn;
-      const originalError = console.error;
-      
-        const message = args.join(' ');
-        if (message.includes('question') || message.includes('Question')) {
-          return; // Ne pas afficher les logs contenant "question"
-        }
-        originalLog.apply(console, args);
-      };
-      
-      console.warn = (...args) => {
-        const message = args.join(' ');
-        if (message.includes('question') || message.includes('Question')) {
-          return;
-        }
-        originalWarn.apply(console, args);
-      };
-      
-      console.error = (...args) => {
-        const message = args.join(' ');
-        if (message.includes('question') || message.includes('Question')) {
-          return;
-        }
-        originalError.apply(console, args);
-      };
-    }
-  },
-  
-  // Validation du temps de réponse
-  validateResponseTime: (startTime: number) => {
-    const responseTime = Date.now() - startTime;
-    // Si la réponse est trop rapide (< 500ms), c'est suspect
-    if (responseTime < 500) {
-      console.warn('[ANTI-CHEAT] Response time too fast:', responseTime + 'ms');
-      return false;
-    }
-    return true;
-  }
-};
+// Les mesures anti-triche sont maintenant gérées par le service centralisé
 
 // Fonction utilitaire pour générer un CSV à partir d'un tableau d'objets
 function exportStatsToCSV(data: any[], filename = 'stats.csv') {
@@ -167,8 +91,8 @@ export default function RoomPage() {
 
   // Initialiser les mesures anti-triche au montage du composant
   useEffect(() => {
-    antiCheatMeasures.disableDevTools();
-    antiCheatMeasures.preventQuestionInspection();
+    antiCheatService.disableDevTools();
+    antiCheatService.preventQuestionInspection();
   }, []);
 
   // Masquer automatiquement la notification de changement de MJ après 5 secondes
@@ -582,9 +506,8 @@ export default function RoomPage() {
                   if (!socket || !socket.emit) return;
                   
                   // MESURE ANTI-TRICHE: Validation du temps de réponse
-                  if (!antiCheatMeasures.validateResponseTime(questionStartTimeRef.current)) {
-                    console.warn('[ANTI-CHEAT] Response time validation failed');
-                    // On continue quand même mais on log pour surveillance
+                  if (!antiCheatService.validateResponseTime(questionStartTimeRef.current)) {
+                    // Réponse trop rapide détectée (log géré par le service)
                   }
                   
                   setAnswered(true);

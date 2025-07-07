@@ -8,7 +8,7 @@ class AntiCheatService {
   /**
    * Désactive les outils de développement côté client
    */
-  disableDevTools(): void {
+  disableDevTools(): void | (() => void) {
     if (typeof window === 'undefined') return;
 
     // Désactiver F12, Ctrl+Shift+I, Ctrl+U
